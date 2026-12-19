@@ -18,15 +18,15 @@ allow = [
   "Zlib",
   "bzip2-1.0.6",
 ]
+
 # Mobun links lux-lib under LGPL; the README says what that means for binaries.
-exceptions = [
-  { allow = [
-    "LGPL-3.0-or-later",
-  ], crate = "lux-lib" },
-  { allow = [
-    "LGPL-3.0-or-later",
-  ], crate = "lux-macros" },
-]
+[[licenses.exceptions]]
+allow = ["LGPL-3.0-or-later"]
+crate = "lux-lib"
+
+[[licenses.exceptions]]
+allow = ["LGPL-3.0-or-later"]
+crate = "lux-macros"
 
 [bans]
 # Most duplicates come from lux-lib, which Mobun cannot change.
