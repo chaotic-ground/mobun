@@ -11,8 +11,16 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// Options that bundle the fixtures' prepared install trees without touching the network.
+fn offline() -> mobun::Options {
+    mobun::Options {
+        sync: false,
+        ..mobun::Options::default()
+    }
+}
+
 fn bundle(name: &str) -> Result<mobun::Bundle, Box<mobun::Error>> {
-    mobun::bundle(&fixture(name), &mobun::Options::default()).map_err(Box::new)
+    mobun::bundle(&fixture(name), &offline()).map_err(Box::new)
 }
 
 /// Copies a fixture into a temporary directory that a test may change.
@@ -69,7 +77,7 @@ fn reports_require_cycles() {
 fn rejects_missing_entry() {
     let options = mobun::Options {
         entry: "nope".to_owned(),
-        ..mobun::Options::default()
+        ..offline()
     };
     let error = mobun::bundle(&fixture("simple"), &options).unwrap_err();
     assert!(matches!(error, mobun::Error::EntryNotFound(name) if name == "nope"));
@@ -96,7 +104,7 @@ fn bundles_installed_dependencies_once_per_version() {
 fn asks_to_install_dependencies() {
     let dir = copy_fixture("dependencies");
     fs::remove_dir_all(dir.path().join(".lux")).unwrap();
-    let error = mobun::bundle(dir.path(), &mobun::Options::default()).unwrap_err();
+    let error = mobun::bundle(dir.path(), &offline()).unwrap_err();
     assert!(matches!(error, mobun::Error::NotInstalled));
 }
 
@@ -119,7 +127,7 @@ fn bundles_each_version_for_the_package_that_needs_it() {
 fn strict_rejects_several_versions() {
     let options = mobun::Options {
         strict: true,
-        ..mobun::Options::default()
+        ..offline()
     };
     let error = mobun::bundle(&fixture("versions"), &options).unwrap_err();
     assert!(matches!(error, mobun::Error::DuplicateVersions(_)));
@@ -128,6 +136,15 @@ fn strict_rejects_several_versions() {
 #[test]
 fn rejects_a_directory_without_lux_toml() {
     let dir = tempfile::tempdir().unwrap();
-    let error = mobun::bundle(dir.path(), &mobun::Options::default()).unwrap_err();
+    let error = mobun::bundle(dir.path(), &offline()).unwrap_err();
     assert!(matches!(error, mobun::Error::NotAProject(_)));
+}
+
+#[test]
+fn skips_sync_without_dependencies() {
+    let options = mobun::Options {
+        locked: true,
+        ..mobun::Options::default()
+    };
+    assert!(mobun::bundle(&fixture("simple"), &options).is_ok());
 }
