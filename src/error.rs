@@ -12,15 +12,15 @@ pub enum Error {
 
     #[error(transparent)]
     #[diagnostic(transparent)]
-    Project(#[from] lux_lib::project::Error),
+    Project(Box<lux_lib::project::Error>),
 
     #[error(transparent)]
     #[diagnostic(transparent)]
-    Toml(#[from] lux_lib::rockspec::toml::Error),
+    Toml(Box<lux_lib::rockspec::toml::Error>),
 
     #[error(transparent)]
     #[diagnostic(transparent)]
-    Lockfile(#[from] lux_lib::lockfile::Error),
+    Lockfile(Box<lux_lib::lockfile::Error>),
 
     #[error("the project's dependencies are not installed")]
     #[diagnostic(help("run `lx sync` first"))]
@@ -59,4 +59,22 @@ pub enum Error {
         path: PathBuf,
         messages: Vec<String>,
     },
+}
+
+impl From<lux_lib::project::Error> for Error {
+    fn from(error: lux_lib::project::Error) -> Self {
+        Self::Project(Box::new(error))
+    }
+}
+
+impl From<lux_lib::rockspec::toml::Error> for Error {
+    fn from(error: lux_lib::rockspec::toml::Error) -> Self {
+        Self::Toml(Box::new(error))
+    }
+}
+
+impl From<lux_lib::lockfile::Error> for Error {
+    fn from(error: lux_lib::lockfile::Error) -> Self {
+        Self::Lockfile(Box::new(error))
+    }
 }
