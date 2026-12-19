@@ -35,6 +35,6 @@ end
 __mobun_modules["main"] = function(...)
 local require = __mobun_requirer({})
 local unit = 10
-return "" .. unit
+return unit .. " \065B\195\169"
 end
 return __mobun_modules["main"](...)

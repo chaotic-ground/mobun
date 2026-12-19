@@ -8,12 +8,18 @@ pub struct Target {
     pub attributes: bool,
     /// `goto` and labels (Lua 5.2, LuaJIT).
     pub goto: bool,
+    /// The `\x` and `\z` string escapes (Lua 5.2, LuaJIT).
+    pub hex_escapes: bool,
+    /// The `\u{...}` string escape (Lua 5.3, LuaJIT 2.1).
+    pub unicode_escapes: bool,
 }
 
 const LUA54: Target = Target {
     name: "lua5.4",
     attributes: true,
     goto: true,
+    hex_escapes: true,
+    unicode_escapes: true,
 };
 
 const LUA53: Target = Target {
@@ -24,23 +30,27 @@ const LUA53: Target = Target {
 
 const LUA52: Target = Target {
     name: "lua5.2",
+    unicode_escapes: false,
     ..LUA53
 };
 
 const LUA51: Target = Target {
     name: "lua5.1",
     goto: false,
+    hex_escapes: false,
     ..LUA52
 };
 
 const LUAJIT20: Target = Target {
     name: "luajit2.0",
     goto: true,
+    hex_escapes: true,
     ..LUA51
 };
 
 const LUAJIT21: Target = Target {
     name: "luajit2.1",
+    unicode_escapes: true,
     ..LUAJIT20
 };
 
