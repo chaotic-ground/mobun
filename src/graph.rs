@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     fs,
     path::{Path, PathBuf},
 };
@@ -12,77 +12,123 @@ use full_moon::{
 
 use crate::{Error, project::Project};
 
+/// Who provides a module.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Owner {
+    Project,
+    /// A package, as `name@version`.
+    Package(String),
+}
+
+impl Owner {
+    /// The key of the owner's `module` in the bundle.
+    pub fn key(&self, module: &str) -> String {
+        match self {
+            Owner::Project => module.to_owned(),
+            Owner::Package(package) => format!("{package}/{module}"),
+        }
+    }
+}
+
 pub struct Module {
     /// The module's source, ready to be wrapped in a function.
     pub source: String,
+    /// Bundle keys of the modules this one requires, by the name it requires them with.
+    pub requires: BTreeMap<String, String>,
 }
 
 /// The modules reachable from the entry module through static `require` calls.
 pub struct Graph {
     pub entry: String,
+    /// Modules by bundle key.
     pub modules: BTreeMap<String, Module>,
+    /// Package names bundled in more than one version, with the versions and who required each.
+    pub duplicates: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
 }
 
 impl Graph {
     pub fn build(project: &Project, entry: &str) -> Result<Self, Error> {
-        if !project.modules.contains_key(entry) {
+        let Some(entry_path) = project.modules.get(entry) else {
             return Err(Error::EntryNotFound(entry.to_owned()));
-        }
-        let mut sources = SourceIndex::new(project);
+        };
         let mut modules = BTreeMap::new();
-        let mut queue = VecDeque::from([entry.to_owned()]);
-        while let Some(name) = queue.pop_front() {
-            if modules.contains_key(&name) {
+        let mut required_by: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut queue = VecDeque::from([(Owner::Project, entry.to_owned(), entry_path.clone())]);
+        while let Some((owner, name, path)) = queue.pop_front() {
+            let key = owner.key(&name);
+            if modules.contains_key(&key) {
                 continue;
             }
-            let Some(source) = sources.source(&name)? else {
-                continue;
-            };
-            let (source, requires) = parse_module(source)?;
-            queue.extend(requires);
-            modules.insert(name, Module { source });
+            let (source, names) = parse_module(&path)?;
+            let mut requires = BTreeMap::new();
+            for required in names {
+                let Some((target, path)) = resolve(project, &owner, &required) else {
+                    continue;
+                };
+                if let Owner::Package(package) = &target
+                    && target != owner
+                {
+                    required_by
+                        .entry(package.clone())
+                        .or_default()
+                        .insert(owner_label(&owner));
+                }
+                requires.insert(required.clone(), target.key(&required));
+                queue.push_back((target, required, path.clone()));
+            }
+            modules.insert(key, Module { source, requires });
         }
         Ok(Self {
             entry: entry.to_owned(),
             modules,
+            duplicates: duplicates(project, required_by),
         })
     }
 }
 
-/// Finds the source of a module in the project or its installed packages.
-struct SourceIndex<'a> {
-    project: &'a Project,
+fn owner_label(owner: &Owner) -> String {
+    match owner {
+        Owner::Project => "the project".to_owned(),
+        Owner::Package(package) => package.clone(),
+    }
 }
 
-impl<'a> SourceIndex<'a> {
-    fn new(project: &'a Project) -> Self {
-        Self { project }
+/// Finds the module `name` as `owner` sees it: its own modules first, then its dependencies'.
+/// A module no dependency provides is looked up in every package, as `package.path` would.
+fn resolve(project: &Project, owner: &Owner, name: &str) -> Option<(Owner, PathBuf)> {
+    let (own, dependencies) = match owner {
+        Owner::Project => (&project.modules, &project.dependencies),
+        Owner::Package(package) => {
+            let package = &project.packages[package];
+            (&package.modules, &package.dependencies)
+        }
+    };
+    if let Some(path) = own.get(name) {
+        return Some((owner.clone(), path.clone()));
     }
+    let provided_by = |package: &String| {
+        project.packages[package]
+            .modules
+            .get(name)
+            .map(|path| (Owner::Package(package.clone()), path.clone()))
+    };
+    dependencies
+        .iter()
+        .find_map(provided_by)
+        .or_else(|| project.packages.keys().find_map(provided_by))
+}
 
-    /// The module's path and text, or `None` if the host has to provide it.
-    fn source(&mut self, module: &str) -> Result<Option<(PathBuf, String)>, Error> {
-        if let Some(path) = self.project.modules.get(module) {
-            return Ok(Some((path.clone(), read(path)?)));
-        }
-        let Some(candidates) = self.project.packages.get(module) else {
-            return Ok(None);
-        };
-        let mut found: Option<(PathBuf, String)> = None;
-        for candidate in candidates {
-            let text = read(&candidate.path)?;
-            match &found {
-                None => found = Some((candidate.path.clone(), text)),
-                Some((_, first)) if *first == text => {}
-                Some(_) => {
-                    return Err(Error::ConflictingModule {
-                        module: module.to_owned(),
-                        owners: candidates.iter().map(|c| c.package.clone()).collect(),
-                    });
-                }
-            }
-        }
-        Ok(found)
+fn duplicates(
+    project: &Project,
+    required_by: BTreeMap<String, BTreeSet<String>>,
+) -> BTreeMap<String, BTreeMap<String, BTreeSet<String>>> {
+    let mut by_name: BTreeMap<String, BTreeMap<String, BTreeSet<String>>> = BTreeMap::new();
+    for (package, dependents) in required_by {
+        let name = project.packages[&package].name.clone();
+        by_name.entry(name).or_default().insert(package, dependents);
     }
+    by_name.retain(|_, versions| versions.len() > 1);
+    by_name
 }
 
 fn read(path: &Path) -> Result<String, Error> {
@@ -92,9 +138,10 @@ fn read(path: &Path) -> Result<String, Error> {
     })
 }
 
-fn parse_module((path, source): (PathBuf, String)) -> Result<(String, Vec<String>), Error> {
+fn parse_module(path: &Path) -> Result<(String, Vec<String>), Error> {
+    let source = read(path)?;
     let ast = full_moon::parse(&source).map_err(|errors| Error::Parse {
-        path,
+        path: path.to_path_buf(),
         messages: errors.iter().map(ToString::to_string).collect(),
     })?;
     let mut collector = RequireCollector::default();

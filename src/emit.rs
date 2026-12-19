@@ -2,42 +2,59 @@ use std::fmt::Write;
 
 use crate::graph::Graph;
 
-/// Defines `__mobun_require`, which loads bundled modules once and on first use.
+/// Loads each bundled module once, on first use, and hands each module a `require`
+/// that resolves names to the versions that module's package depends on.
 const RUNTIME: &str = r#"local __mobun_modules = {}
 local __mobun_loaded = {}
 local __mobun_loading = {}
 local __mobun_host_require = require
-local function __mobun_require(name)
-  local loaded = __mobun_loaded[name]
+local function __mobun_load(key, name)
+  local loaded = __mobun_loaded[key]
   if loaded ~= nil then
     return loaded
   end
-  local module = __mobun_modules[name]
-  if module == nil then
-    return __mobun_host_require(name)
+  if __mobun_loading[key] then
+    error("loop or previous error loading module '" .. name .. "'", 3)
   end
-  if __mobun_loading[name] then
-    error("loop or previous error loading module '" .. name .. "'", 2)
-  end
-  __mobun_loading[name] = true
-  local result = module(name)
-  __mobun_loading[name] = nil
+  __mobun_loading[key] = true
+  local result = __mobun_modules[key](name)
+  __mobun_loading[key] = nil
   if result == nil then
     result = true
   end
-  __mobun_loaded[name] = result
+  __mobun_loaded[key] = result
   return result
+end
+local function __mobun_requirer(keys)
+  return function(name)
+    local key = keys[name]
+    if key == nil then
+      return __mobun_host_require(name)
+    end
+    return __mobun_load(key, name)
+  end
 end
 "#;
 
 pub fn emit(graph: &Graph) -> String {
     let mut out = String::from(RUNTIME);
-    for (name, module) in &graph.modules {
+    for (key, module) in &graph.modules {
+        let keys: Vec<String> = module
+            .requires
+            .iter()
+            .map(|(name, key)| format!("[{}] = {}", lua_string(name), lua_string(key)))
+            .collect();
+        let keys = if keys.is_empty() {
+            "{}".to_owned()
+        } else {
+            format!("{{ {} }}", keys.join(", "))
+        };
         let source = module.source.trim_end_matches('\n');
         writeln!(
             out,
-            "__mobun_modules[{}] = function(...)\nlocal require = __mobun_require\n{source}\nend",
-            lua_string(name)
+            "__mobun_modules[{}] = function(...)\nlocal require = __mobun_requirer({})\n{source}\nend",
+            lua_string(key),
+            keys
         )
         .expect("writing to a String does not fail");
     }

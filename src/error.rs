@@ -33,9 +33,9 @@ pub enum Error {
     #[error("package '{0}' contains native libraries, which cannot be bundled")]
     NativePackage(String),
 
-    #[error("module '{module}' comes from more than one package: {}", .owners.join(", "))]
-    #[diagnostic(help("bundling several versions of a package is not supported yet"))]
-    ConflictingModule { module: String, owners: Vec<String> },
+    #[error("{}", .0.join("\n"))]
+    #[diagnostic(help("each version keeps its own state; align the dependencies to share one"))]
+    DuplicateVersions(Vec<String>),
 
     #[error("module '{module}' is defined twice: {} and {}", first.display(), second.display())]
     DuplicateModule {

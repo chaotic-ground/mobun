@@ -11,8 +11,8 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
-fn bundle(name: &str) -> Result<String, mobun::Error> {
-    mobun::bundle(&fixture(name), &mobun::Options::default())
+fn bundle(name: &str) -> Result<mobun::Bundle, Box<mobun::Error>> {
+    mobun::bundle(&fixture(name), &mobun::Options::default()).map_err(Box::new)
 }
 
 /// Copies a fixture into a temporary directory that a test may change.
@@ -48,7 +48,7 @@ fn run(bundle: &str, args: &[&str]) -> mlua::Result<Vec<String>> {
 
 #[test]
 fn bundles_project_modules() {
-    let bundle = bundle("simple").unwrap();
+    let bundle = bundle("simple").unwrap().code;
     insta::assert_snapshot!(bundle);
 
     let values = run(&bundle, &["arg"]).unwrap();
@@ -57,7 +57,7 @@ fn bundles_project_modules() {
 
 #[test]
 fn reports_require_cycles() {
-    let bundle = bundle("cycle").unwrap();
+    let bundle = bundle("cycle").unwrap().code;
     let error = run(&bundle, &[]).unwrap_err().to_string();
     assert!(
         error.contains("loop or previous error loading module 'a'"),
@@ -78,8 +78,15 @@ fn rejects_missing_entry() {
 #[test]
 fn bundles_installed_dependencies_once_per_version() {
     let bundle = bundle("dependencies").unwrap();
+    assert_eq!(bundle.warnings, Vec::<String>::new());
+    let bundle = bundle.code;
     insta::assert_snapshot!(bundle);
-    assert_eq!(bundle.matches("__mobun_modules[\"strutil\"]").count(), 1);
+    assert_eq!(
+        bundle
+            .matches("__mobun_modules[\"strutil@1.0.0-1/strutil\"]")
+            .count(),
+        1
+    );
 
     let values = run(&bundle, &[]).unwrap();
     assert_eq!(values, ["HELLO, LUA!", "true"]);
@@ -94,17 +101,28 @@ fn asks_to_install_dependencies() {
 }
 
 #[test]
-fn rejects_different_code_for_one_module() {
-    let dir = copy_fixture("dependencies");
-    let tree = dir.path().join(".lux/5.4");
-    let strutil = fs::read_dir(&tree)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .find(|path| path.to_string_lossy().contains("strutil@"))
-        .unwrap();
-    fs::write(strutil.join("src/strutil.lua"), "return {}\n").unwrap();
-    let error = mobun::bundle(dir.path(), &mobun::Options::default()).unwrap_err();
-    assert!(matches!(error, mobun::Error::ConflictingModule { module, .. } if module == "strutil"));
+fn bundles_each_version_for_the_package_that_needs_it() {
+    let bundle = bundle("versions").unwrap();
+    assert_eq!(
+        bundle.warnings,
+        ["package 'strutil' is bundled in several versions: \
+          strutil@1.0.0-1 (required by greeting@0.2.0-1); \
+          strutil@2.0.0-1 (required by shouty@1.1.0-1)"]
+    );
+    insta::assert_snapshot!(bundle.code);
+
+    let values = run(&bundle.code, &[]).unwrap();
+    assert_eq!(values, ["hello, LUA 1", "HEY! 2"]);
+}
+
+#[test]
+fn strict_rejects_several_versions() {
+    let options = mobun::Options {
+        strict: true,
+        ..mobun::Options::default()
+    };
+    let error = mobun::bundle(&fixture("versions"), &options).unwrap_err();
+    assert!(matches!(error, mobun::Error::DuplicateVersions(_)));
 }
 
 #[test]
