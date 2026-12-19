@@ -36,6 +36,41 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
       - run: cargo clippy --all-targets --locked -- -D warnings
 
+  rustdoc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+      - run: cargo doc --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  cargo-deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+      # Kept in .tool-versions, where updatecli moves it; GITHUB_TOKEN may not edit a workflow.
+      - run: cargo install --locked "cargo-deny@$(awk '$1 == "cargo-deny" { print $2 }' .tool-versions)"
+      - run: cargo deny check
+
+  cargo-machete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+      - run: cargo install --locked "cargo-machete@$(awk '$1 == "cargo-machete" { print $2 }' .tool-versions)"
+      - run: cargo machete
+
   rumdl:
     runs-on: ubuntu-latest
     timeout-minutes: 10
