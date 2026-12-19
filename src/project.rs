@@ -1,28 +1,35 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet, btree_map::Entry},
     fs,
     path::{Path, PathBuf},
 };
 
-use lux_lib::{lockfile::Lockfile, rockspec::Rockspec};
+use lux_lib::{
+    lockfile::{LockedPackage, Lockfile},
+    rockspec::Rockspec,
+};
 
 use crate::Error;
 
 /// Source directories Lux searches for modules when `lux.toml` lists none.
 const SOURCE_DIRS: [&str; 2] = ["src", "lua"];
 
-/// A module file of an installed package.
-pub struct Source {
-    pub path: PathBuf,
-    /// The package as `name@version`.
-    pub package: String,
+/// An installed package, identified as `name@version`.
+pub struct Package {
+    pub name: String,
+    /// The package's modules, by Lua module name.
+    pub modules: BTreeMap<String, PathBuf>,
+    /// The packages this one depends on, as `name@version`.
+    pub dependencies: BTreeSet<String>,
 }
 
 pub struct Project {
     /// The project's own modules, by Lua module name.
     pub modules: BTreeMap<String, PathBuf>,
-    /// Modules of the installed packages, by Lua module name.
-    pub packages: BTreeMap<String, Vec<Source>>,
+    /// The packages the project depends on directly, as `name@version`.
+    pub dependencies: BTreeSet<String>,
+    /// Every installed package, by `name@version`.
+    pub packages: BTreeMap<String, Package>,
 }
 
 impl Project {
@@ -41,40 +48,54 @@ impl Project {
         for source_dir in SOURCE_DIRS {
             collect_modules(&project.root().join(source_dir), &mut modules)?;
         }
-        let packages = if has_dependencies {
-            load_packages(&project.root().join(".lux"), lua_version)?
-        } else {
-            BTreeMap::new()
+        let mut loaded = Self {
+            modules,
+            dependencies: BTreeSet::new(),
+            packages: BTreeMap::new(),
         };
-        Ok(Self { modules, packages })
+        if has_dependencies {
+            loaded.load_packages(&project.root().join(".lux"), lua_version)?;
+        }
+        Ok(loaded)
     }
-}
 
-/// Reads the modules of every package in the project's install tree.
-fn load_packages(
-    lux_dir: &Path,
-    lua_version: Option<&str>,
-) -> Result<BTreeMap<String, Vec<Source>>, Error> {
-    let tree = tree_dir(lux_dir, lua_version)?;
-    let lockfile = Lockfile::load(tree.join("lux.lock"))?;
-    let mut packages: BTreeMap<String, Vec<Source>> = BTreeMap::new();
-    for (id, package) in lockfile.rocks() {
-        let name = package.name().to_string();
-        let version = package.version().to_string();
-        let root = tree.join(format!("{id}-{name}@{version}"));
-        if has_files(&root.join("lib")) {
-            return Err(Error::NativePackage(name));
+    /// Reads every package in the project's install tree.
+    /// Lux may install one version twice under different IDs; those become one package.
+    fn load_packages(&mut self, lux_dir: &Path, lua_version: Option<&str>) -> Result<(), Error> {
+        let tree = tree_dir(lux_dir, lua_version)?;
+        let lockfile = Lockfile::load(tree.join("lux.lock"))?;
+        let label = |package: &LockedPackage| format!("{}@{}", package.name(), package.version());
+        for (id, package) in lockfile.rocks() {
+            let name = package.name().to_string();
+            let root = tree.join(format!("{id}-{}", label(package)));
+            if has_files(&root.join("lib")) {
+                return Err(Error::NativePackage(name));
+            }
+            let dependencies = package
+                .dependencies()
+                .into_iter()
+                .filter_map(|id| lockfile.get(id))
+                .map(label);
+            match self.packages.entry(label(package)) {
+                Entry::Occupied(mut entry) => entry.get_mut().dependencies.extend(dependencies),
+                Entry::Vacant(entry) => {
+                    let mut modules = BTreeMap::new();
+                    collect_modules(&root.join("src"), &mut modules)?;
+                    entry.insert(Package {
+                        name,
+                        modules,
+                        dependencies: dependencies.collect(),
+                    });
+                }
+            }
         }
-        let mut modules = BTreeMap::new();
-        collect_modules(&root.join("src"), &mut modules)?;
-        for (module, path) in modules {
-            packages.entry(module).or_default().push(Source {
-                path,
-                package: format!("{name}@{version}"),
-            });
-        }
+        self.dependencies = lockfile
+            .entrypoints()
+            .into_iter()
+            .map(|(_, package)| label(package))
+            .collect();
+        Ok(())
     }
-    Ok(packages)
 }
 
 /// The install tree Lux keeps for one Lua version under `.lux/`.

@@ -24,10 +24,13 @@ A `require` of a module that is not in the project falls through to the host's `
 
 Dependencies come from the project's install tree under `.lux/`, so run `lx sync` first.
 If the tree exists for several Lua versions, pick one with `--lua-version`.
-A module that two packages ship with the same code is bundled once.
+Each package version is bundled once, however many packages depend on it.
+When packages need different versions of one package, Mobun bundles each version
+and gives every package the version it depends on, as `lux.loader` does at runtime.
+Those copies keep separate state, so Mobun warns about them; `--strict` makes it an error.
 Mobun cannot bundle packages with native libraries.
 
-Mobun is at an early stage. It refuses a bundle that would need two versions of the same module.
+Mobun is at an early stage.
 
 Lua 5.5 support waits for full-moon (#1).
 

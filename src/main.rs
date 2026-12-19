@@ -23,6 +23,9 @@ enum Command {
         /// The Lua version of the install tree, if the project has several.
         #[arg(long)]
         lua_version: Option<String>,
+        /// Fail if a package would be bundled in more than one version.
+        #[arg(long)]
+        strict: bool,
         /// Where to write the bundle; standard output if omitted.
         #[arg(short, long)]
         output: Option<PathBuf>,
@@ -35,13 +38,21 @@ fn main() -> Result<()> {
             project,
             entry,
             lua_version,
+            strict,
             output,
         } => {
-            let options = mobun::Options { entry, lua_version };
+            let options = mobun::Options {
+                entry,
+                lua_version,
+                strict,
+            };
             let bundle = mobun::bundle(&project, &options)?;
+            for warning in &bundle.warnings {
+                eprintln!("warning: {warning}");
+            }
             match output {
-                Some(path) => fs::write(path, bundle).into_diagnostic()?,
-                None => print!("{bundle}"),
+                Some(path) => fs::write(path, bundle.code).into_diagnostic()?,
+                None => print!("{}", bundle.code),
             }
         }
     }

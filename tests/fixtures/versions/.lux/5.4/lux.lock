@@ -1,0 +1,55 @@
+{
+  "version": "2.0.0",
+  "rocks": {
+    "54ca45f9991556ea2cb65a53b3a3bcc1e112553d57e25c101544bfd22044c1ca": {
+      "name": "strutil",
+      "version": "2.0.0-1",
+      "constraint": ">=2.0.0",
+      "source": "luarocks_rockspec+https://luarocks.org/",
+      "hashes": {
+        "rockspec": "sha256-WFKt1iWeyjO9A8SG0KUX8tkS9JvMqoVM8CKBUguuK0Y=",
+        "source": "sha256-IjNkK1leVtYgbEjUqguVMjbdW+0BHAOCE0pazrVuF50="
+      }
+    },
+    "66135d956a645cf6131dc6e90c7027933757a4bf92bc68d064bdd9bc2d7ce118": {
+      "name": "shouty",
+      "version": "1.1.0-1",
+      "dependencies": [
+        "54ca45f9991556ea2cb65a53b3a3bcc1e112553d57e25c101544bfd22044c1ca"
+      ],
+      "constraint": ">=1.0.0",
+      "source": "luarocks_rockspec+https://luarocks.org/",
+      "hashes": {
+        "rockspec": "sha256-WFKt1iWeyjO9A8SG0KUX8tkS9JvMqoVM8CKBUguuK0Y=",
+        "source": "sha256-IjNkK1leVtYgbEjUqguVMjbdW+0BHAOCE0pazrVuF50="
+      }
+    },
+    "975163fc9560425114174f1b9e5d80a132b9fab14923182827792b0a78a10d17": {
+      "name": "greeting",
+      "version": "0.2.0-1",
+      "dependencies": [
+        "e17220711c37b138bca197cd4df9c247e5a0e50e82ad079ce1631eb78329f691"
+      ],
+      "constraint": "==0.2.0",
+      "source": "luarocks_rockspec+https://luarocks.org/",
+      "hashes": {
+        "rockspec": "sha256-WFKt1iWeyjO9A8SG0KUX8tkS9JvMqoVM8CKBUguuK0Y=",
+        "source": "sha256-IjNkK1leVtYgbEjUqguVMjbdW+0BHAOCE0pazrVuF50="
+      }
+    },
+    "e17220711c37b138bca197cd4df9c247e5a0e50e82ad079ce1631eb78329f691": {
+      "name": "strutil",
+      "version": "1.0.0-1",
+      "constraint": ">=1.0.0, <2.0.0",
+      "source": "luarocks_rockspec+https://luarocks.org/",
+      "hashes": {
+        "rockspec": "sha256-WFKt1iWeyjO9A8SG0KUX8tkS9JvMqoVM8CKBUguuK0Y=",
+        "source": "sha256-IjNkK1leVtYgbEjUqguVMjbdW+0BHAOCE0pazrVuF50="
+      }
+    }
+  },
+  "entrypoints": {
+    "greeting": "975163fc9560425114174f1b9e5d80a132b9fab14923182827792b0a78a10d17",
+    "shouty": "66135d956a645cf6131dc6e90c7027933757a4bf92bc68d064bdd9bc2d7ce118"
+  }
+}
