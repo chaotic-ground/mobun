@@ -1,3 +1,8 @@
+#![expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one runtime feature"
+)]
+
 use std::{fmt, str::FromStr};
 
 /// A runtime the bundle has to run on, and what its Lua accepts.
