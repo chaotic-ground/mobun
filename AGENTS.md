@@ -1,7 +1,6 @@
 # Agents
 
 - Write in English, the chaotic-ground organization's default.
-- Test with `cargo test --locked`; lint with `cargo clippy --all-targets --locked -- -D warnings`.
 - PR titles become the squash commit and release-please builds the changelog and version from them, so a change that touches only repository files is not `feat` or `fix` (CI checks this).
 - Prefer an existing crate over hand-written code; the maintainer would rather take a dependency.
 - lux-lib is meant for package resolution but is added only with the code that uses it, because cargo fails on an unused dependency.

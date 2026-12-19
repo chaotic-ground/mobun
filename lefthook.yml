@@ -10,5 +10,7 @@ pre-commit:
 
 pre-push:
   commands:
+    cargo-clippy:
+      run: cargo clippy --all-targets --locked -- -D warnings
     cargo-test:
       run: cargo test --locked
