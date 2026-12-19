@@ -1,0 +1,55 @@
+---
+source: tests/targets.rs
+expression: bundle(target)
+---
+local __mobun_modules = {}
+local __mobun_loaded = {}
+local __mobun_loading = {}
+local __mobun_host_require = require
+local function __mobun_load(key, name)
+  local loaded = __mobun_loaded[key]
+  if loaded ~= nil then
+    return loaded
+  end
+  if __mobun_loading[key] then
+    error("loop or previous error loading module '" .. name .. "'", 3)
+  end
+  __mobun_loading[key] = true
+  local result = __mobun_modules[key](name)
+  __mobun_loading[key] = nil
+  if result == nil then
+    result = true
+  end
+  __mobun_loaded[key] = result
+  return result
+end
+local function __mobun_requirer(keys)
+  return function(name)
+    local key = keys[name]
+    if key == nil then
+      return __mobun_host_require(name)
+    end
+    return __mobun_load(key, name)
+  end
+end
+__mobun_modules["main"] = function(...)
+local require = __mobun_requirer({})
+local unit <const> = 10
+local values = {
+  7 // 2,
+  -7 // 2,
+  12 & 10,
+  12 | 3,
+  12 ~ 10,
+  1 << 4,
+  256 >> 4,
+  ~0 & 255,
+}
+local out = {}
+for i = 1, #values do
+  out[i] = string.format("%d", values[i])
+end
+return table.concat(out, " ") .. " " .. unit .. " \x41\z
+  B\u{e9}"
+end
+return __mobun_modules["main"](...)

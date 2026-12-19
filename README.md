@@ -32,6 +32,14 @@ and gives every package the version it depends on, as `lux.loader` does at runti
 Those copies keep separate state, so Mobun warns about them; `--strict` makes it an error.
 Mobun cannot bundle packages with native libraries.
 
+`--target` rewrites the bundle for an older runtime:
+`lua5.1`, `lua5.2`, `lua5.3`, `lua5.4`, `luajit2.0` or `luajit2.1`.
+It turns `//` and bitwise operators into helper functions
+(through `bit32`, LuaJIT's `bit`, or plain Lua on 5.1),
+drops `<const>`, and rewrites `\x`, `\z` and `\u{}` string escapes.
+The bitwise helpers agree with Lua 5.3 only on 32-bit values.
+Mobun reports `<close>` (#9) and `goto` on Lua 5.1 (#10) instead of rewriting them.
+
 Mobun is at an early stage.
 
 Lua 5.5 support waits for full-moon (#1).

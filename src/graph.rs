@@ -10,7 +10,12 @@ use full_moon::{
     visitors::Visitor,
 };
 
-use crate::{Error, project::Project};
+use crate::{
+    Error,
+    project::Project,
+    target::Target,
+    transpile::{self, Helper},
+};
 
 /// Who provides a module.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -44,14 +49,17 @@ pub struct Graph {
     pub modules: BTreeMap<String, Module>,
     /// Package names bundled in more than one version, with the versions and who required each.
     pub duplicates: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
+    /// Functions the rewritten modules call in place of operators the target lacks.
+    pub helpers: BTreeSet<Helper>,
 }
 
 impl Graph {
-    pub fn build(project: &Project, entry: &str) -> Result<Self, Error> {
+    pub fn build(project: &Project, entry: &str, target: Option<&Target>) -> Result<Self, Error> {
         let Some(entry_path) = project.modules.get(entry) else {
             return Err(Error::EntryNotFound(entry.to_owned()));
         };
         let mut modules = BTreeMap::new();
+        let mut helpers = BTreeSet::new();
         let mut required_by: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut queue = VecDeque::from([(Owner::Project, entry.to_owned(), entry_path.clone())]);
         while let Some((owner, name, path)) = queue.pop_front() {
@@ -59,7 +67,7 @@ impl Graph {
             if modules.contains_key(&key) {
                 continue;
             }
-            let (source, names) = parse_module(&path)?;
+            let (source, names) = parse_module(&path, target, &mut helpers)?;
             let mut requires = BTreeMap::new();
             for required in names {
                 let Some((target, path)) = resolve(project, &owner, &required) else {
@@ -82,6 +90,7 @@ impl Graph {
             entry: entry.to_owned(),
             modules,
             duplicates: duplicates(project, required_by),
+            helpers,
         })
     }
 }
@@ -138,15 +147,31 @@ fn read(path: &Path) -> Result<String, Error> {
     })
 }
 
-fn parse_module(path: &Path) -> Result<(String, Vec<String>), Error> {
-    let source = read(path)?;
+/// Reads a module, rewritten for `target` if given, and the names it requires.
+fn parse_module(
+    path: &Path,
+    target: Option<&Target>,
+    helpers: &mut BTreeSet<Helper>,
+) -> Result<(String, Vec<String>), Error> {
+    let source = strip_shebang(read(path)?);
     let ast = full_moon::parse(&source).map_err(|errors| Error::Parse {
         path: path.to_path_buf(),
         messages: errors.iter().map(ToString::to_string).collect(),
     })?;
     let mut collector = RequireCollector::default();
     collector.visit_ast(&ast);
-    Ok((strip_shebang(source), collector.requires))
+    let Some(target) = target else {
+        return Ok((source, collector.requires));
+    };
+    let (ast, used, errors) = transpile::transpile(ast, target);
+    if !errors.is_empty() {
+        return Err(Error::Transpile {
+            path: path.to_path_buf(),
+            messages: errors,
+        });
+    }
+    helpers.extend(used);
+    Ok((ast.to_string(), collector.requires))
 }
 
 /// A shebang is only valid on a file's first line, not inside a function.

@@ -1,0 +1,94 @@
+---
+source: tests/targets.rs
+expression: bundle(target)
+---
+local __mobun_modules = {}
+local __mobun_loaded = {}
+local __mobun_loading = {}
+local __mobun_host_require = require
+local function __mobun_load(key, name)
+  local loaded = __mobun_loaded[key]
+  if loaded ~= nil then
+    return loaded
+  end
+  if __mobun_loading[key] then
+    error("loop or previous error loading module '" .. name .. "'", 3)
+  end
+  __mobun_loading[key] = true
+  local result = __mobun_modules[key](name)
+  __mobun_loading[key] = nil
+  if result == nil then
+    result = true
+  end
+  __mobun_loaded[key] = result
+  return result
+end
+local function __mobun_requirer(keys)
+  return function(name)
+    local key = keys[name]
+    if key == nil then
+      return __mobun_host_require(name)
+    end
+    return __mobun_load(key, name)
+  end
+end
+local __mobun_floor = math.floor
+local function __mobun_idiv(a, b)
+  return __mobun_floor(a / b)
+end
+local function __mobun_bits(a, b, rule)
+  a, b = a % 4294967296, b % 4294967296
+  local result, bit = 0, 1
+  for _ = 1, 32 do
+    local x, y = a % 2, b % 2
+    if rule(x + y) then
+      result = result + bit
+    end
+    a, b, bit = (a - x) / 2, (b - y) / 2, bit * 2
+  end
+  return result
+end
+local function __mobun_band(a, b)
+  return __mobun_bits(a, b, function(sum) return sum == 2 end)
+end
+local function __mobun_bor(a, b)
+  return __mobun_bits(a, b, function(sum) return sum > 0 end)
+end
+local function __mobun_bxor(a, b)
+  return __mobun_bits(a, b, function(sum) return sum == 1 end)
+end
+local function __mobun_bnot(a)
+  return 4294967295 - a % 4294967296
+end
+local function __mobun_lshift(a, n)
+  if n >= 32 then
+    return 0
+  end
+  return a % 4294967296 * 2 ^ n % 4294967296
+end
+local function __mobun_rshift(a, n)
+  if n >= 32 then
+    return 0
+  end
+  return math.floor(a % 4294967296 / 2 ^ n)
+end
+__mobun_modules["main"] = function(...)
+local require = __mobun_requirer({})
+local unit = 10
+local values = {
+  __mobun_idiv(7, 2),
+  __mobun_idiv(-7, 2),
+  __mobun_band(12, 10),
+  __mobun_bor(12, 3),
+  __mobun_bxor(12, 10),
+  __mobun_lshift(1, 4),
+  __mobun_rshift(256, 4),
+  __mobun_band(__mobun_bnot(0), 255),
+}
+local out = {}
+for i = 1, #values do
+  out[i] = string.format("%d", values[i])
+end
+return table.concat(out, " ") .. " " .. unit .. " \065B\195\169"
+end
+return __mobun_modules["main"](...)

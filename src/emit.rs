@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use crate::graph::Graph;
+use crate::{graph::Graph, target::Target, transpile};
 
 /// Loads each bundled module once, on first use, and hands each module a `require`
 /// that resolves names to the versions that module's package depends on.
@@ -36,8 +36,11 @@ local function __mobun_requirer(keys)
 end
 "#;
 
-pub fn emit(graph: &Graph) -> String {
+pub fn emit(graph: &Graph, target: Option<&Target>) -> String {
     let mut out = String::from(RUNTIME);
+    if let Some(target) = target {
+        out.push_str(&transpile::helper_definitions(&graph.helpers, target));
+    }
     for (key, module) in &graph.modules {
         let keys: Vec<String> = module
             .requires
