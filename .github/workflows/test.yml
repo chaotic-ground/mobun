@@ -27,3 +27,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends lua5.1 lua5.2 lua5.3 lua5.4 luajit
       - run: cargo test --locked --test targets -- --ignored
+
+  msrv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+      # The rust-version in Cargo.toml; `cargo +` overrides rust-toolchain.toml.
+      - run: |
+          MSRV="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
+          rustup toolchain install "$MSRV" --profile minimal
+          cargo "+$MSRV" check --all-targets --locked
