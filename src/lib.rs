@@ -40,12 +40,6 @@ impl Default for Options {
 }
 
 /// Bundles the Lux project at `project_dir`.
-///
-/// # Errors
-///
-/// Fails if the directory is not a Lux project, if its dependencies are not installed or
-/// cannot be bundled, if `strict` is set and a package would be bundled in several versions,
-/// if `entry` is not one of its modules, or if a module cannot be read, parsed or bundled.
 pub fn bundle(project_dir: &Path, options: &Options) -> Result<Bundle, Error> {
     let project = project::Project::load(project_dir, options.lua_version.as_deref())?;
     let graph = graph::Graph::build(&project, &options.entry)?;
