@@ -3,10 +3,7 @@ import {
   to = github_repository.this
 }
 resource "github_repository" "this" {
-  # Only the squash message and title are set. Merge commits are off, and GitHub does not keep a
-  # title or message for a merge method the repository does not allow -- an apply wrote them, a
-  # fresh read gave the defaults back, and every run from an empty state planned to write them
-  # again, which is drift nobody can clear.
+  # Only the squash title and message are set: GitHub drops them for disallowed merge methods.
   allow_auto_merge            = true
   allow_merge_commit          = false
   allow_rebase_merge          = false
