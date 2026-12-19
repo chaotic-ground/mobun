@@ -76,6 +76,12 @@ pub enum Error {
         source: std::io::Error,
     },
 
+    #[error("cannot rewrite {} for the target:\n{}", path.display(), messages.join("\n"))]
+    Transpile {
+        path: PathBuf,
+        messages: Vec<String>,
+    },
+
     #[error("failed to parse {}:\n{}", path.display(), messages.join("\n"))]
     Parse {
         path: PathBuf,

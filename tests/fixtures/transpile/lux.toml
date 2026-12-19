@@ -1,0 +1,3 @@
+package = "transpile"
+version = "0.1.0"
+lua = ">=5.1"
