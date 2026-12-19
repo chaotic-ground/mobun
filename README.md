@@ -8,14 +8,28 @@ Mobun is a Lua bundler. It is meant to:
 
 It is written in Rust, resolves packages with [lux-lib](https://crates.io/crates/lux-lib), and parses Lua with [full-moon](https://github.com/Kampfkarren/full-moon).
 
-Mobun is at an early stage. For now it only parses an entry file and prints it back:
+## Usage
+
+Run Mobun in a [Lux](https://lux.lumen-labs.org) project:
 
 ```sh
-cargo run -- path/to/main.lua
+mobun build -o dist/app.lua
 ```
+
+Mobun reads `lux.toml`, finds the project's modules under `src/` and `lua/` the way Lux does,
+and starts from the module `main` (`--entry` picks another).
+It follows `require` calls whose argument is a string literal and writes those modules into one file.
+Each module runs the first time it is required, as with Lua's own `require`.
+A `require` of a module that is not in the project falls through to the host's `require`.
+
+Mobun is at an early stage. It does not bundle dependencies yet,
+so it refuses a project whose `lux.toml` lists any.
 
 Lua 5.5 support waits for full-moon (#1).
 
 ## License
 
 Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
+
+Mobun links [lux-lib](https://github.com/lumen-oss/lux), which is licensed under LGPL-3.0-or-later,
+so a distributed Mobun binary also carries lux-lib under that license.

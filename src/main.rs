@@ -1,27 +1,44 @@
-use std::{env, fs, process::ExitCode};
+use std::{fs, path::PathBuf};
 
-fn main() -> ExitCode {
-    let Some(entry) = env::args().nth(1) else {
-        eprintln!("usage: mobun <entry.lua>");
-        return ExitCode::FAILURE;
-    };
-    let source = match fs::read_to_string(&entry) {
-        Ok(source) => source,
-        Err(err) => {
-            eprintln!("mobun: {entry}: {err}");
-            return ExitCode::FAILURE;
-        }
-    };
-    match full_moon::parse(&source) {
-        Ok(ast) => {
-            print!("{ast}");
-            ExitCode::SUCCESS
-        }
-        Err(errors) => {
-            for error in errors {
-                eprintln!("mobun: {entry}: {error}");
+use clap::{Parser, Subcommand};
+use miette::{IntoDiagnostic, Result};
+
+#[derive(Parser)]
+#[command(version, about)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Bundle a Lux project into one Lua file.
+    Build {
+        /// The project directory.
+        #[arg(default_value = ".")]
+        project: PathBuf,
+        /// The module to start from.
+        #[arg(long, default_value = "main")]
+        entry: String,
+        /// Where to write the bundle; standard output if omitted.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+}
+
+fn main() -> Result<()> {
+    match Cli::parse().command {
+        Command::Build {
+            project,
+            entry,
+            output,
+        } => {
+            let bundle = mobun::bundle(&project, &entry)?;
+            match output {
+                Some(path) => fs::write(path, bundle).into_diagnostic()?,
+                None => print!("{bundle}"),
             }
-            ExitCode::FAILURE
         }
     }
+    Ok(())
 }
