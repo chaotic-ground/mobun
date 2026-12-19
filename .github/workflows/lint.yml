@@ -36,6 +36,22 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
       - run: cargo clippy --all-targets --locked -- -D warnings
 
+  lua:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+      # Kept in .tool-versions, where updatecli moves them; GITHUB_TOKEN may not edit a workflow.
+      - run: |
+          STYLUA_VERSION="$(awk '$1 == "stylua" { print $2 }' .tool-versions)"
+          SELENE_VERSION="$(awk '$1 == "selene" { print $2 }' .tool-versions)"
+          cargo install --locked "stylua@${STYLUA_VERSION}" "selene@${SELENE_VERSION}"
+      - run: stylua --check src/runtime
+      - run: selene src/runtime
+
   rumdl:
     runs-on: ubuntu-latest
     timeout-minutes: 10

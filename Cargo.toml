@@ -7,10 +7,13 @@ description = "A Lua bundler that transpiles across Lua versions and deduplicate
 repository = "https://github.com/chaotic-ground/mobun"
 
 [dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
 full_moon = { version = "3.2", features = ["lua54"] }
 lux-lib = "0.79"
-miette = "7.6.0"
+miette = { version = "7.6.0", features = ["fancy"] }
 thiserror = "2.0.21"
 
 [dev-dependencies]
+insta = "1.49.0"
+mlua = { version = "0.12.3", features = ["lua54", "vendored"] }
 tempfile = "3.27.0"

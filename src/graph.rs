@@ -19,6 +19,7 @@ pub struct Module {
 
 /// The modules reachable from the entry module through static `require` calls.
 pub struct Graph {
+    pub entry: String,
     pub modules: BTreeMap<String, Module>,
 }
 
@@ -42,7 +43,10 @@ impl Graph {
             );
             modules.insert(name, Module { source });
         }
-        Ok(Self { modules })
+        Ok(Self {
+            entry: entry.to_owned(),
+            modules,
+        })
     }
 }
 
