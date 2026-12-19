@@ -22,8 +22,10 @@ It follows `require` calls whose argument is a string literal and writes those m
 Each module runs the first time it is required, as with Lua's own `require`.
 A `require` of a module that is not in the project falls through to the host's `require`.
 
-Dependencies come from the project's install tree under `.lux/`, so run `lx sync` first.
-If the tree exists for several Lua versions, pick one with `--lua-version`.
+If the project has dependencies, Mobun first installs them through lux-lib, as `lx sync` does.
+`--locked` installs only what `lux.lock` pins and fails if it is out of date.
+`--no-sync` bundles the tree under `.lux/` as it is;
+if that tree exists for several Lua versions, pick one with `--lua-version`.
 Each package version is bundled once, however many packages depend on it.
 When packages need different versions of one package, Mobun bundles each version
 and gives every package the version it depends on, as `lux.loader` does at runtime.
