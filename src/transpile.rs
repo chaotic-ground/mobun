@@ -28,7 +28,9 @@ struct Transpiler {
 
 impl Transpiler {
     fn unsupported(&mut self, node: &impl Node, what: &str) {
-        let line = node.start_position().map_or(0, |position| position.line());
+        let line = node
+            .start_position()
+            .map_or(0, full_moon::tokenizer::Position::line);
         self.errors.push(format!(
             "line {line}: {what} is not supported on {}",
             self.target
@@ -41,8 +43,10 @@ impl VisitorMut for Transpiler {
         if self.target.attributes {
             return assignment;
         }
-        let attributes: Vec<Option<Attribute>> =
-            assignment.attributes().map(|a| a.cloned()).collect();
+        let attributes: Vec<Option<Attribute>> = assignment
+            .attributes()
+            .map(Option::<&Attribute>::cloned)
+            .collect();
         if attributes
             .iter()
             .flatten()
