@@ -2,7 +2,7 @@ use std::{fs, path::Path, process::Command};
 
 use mobun::{Options, TARGETS, Target};
 
-const EXPECTED: &str = "10 AB\u{e9}";
+const EXPECTED: &str = "3 -4 8 15 6 16 16 255 10 AB\u{e9}";
 
 fn bundle(target: Target) -> String {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/transpile");
