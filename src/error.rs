@@ -12,15 +12,30 @@ pub enum Error {
 
     #[error(transparent)]
     #[diagnostic(transparent)]
-    Project(#[from] lux_lib::project::Error),
+    Project(Box<lux_lib::project::Error>),
 
     #[error(transparent)]
     #[diagnostic(transparent)]
-    Toml(#[from] lux_lib::rockspec::toml::Error),
+    Toml(Box<lux_lib::rockspec::toml::Error>),
 
-    #[error("bundling dependencies is not supported yet: {}", .0.join(", "))]
-    #[diagnostic(help("for now Mobun bundles only projects without dependencies"))]
-    HasDependencies(Vec<String>),
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Lockfile(Box<lux_lib::lockfile::Error>),
+
+    #[error("the project's dependencies are not installed")]
+    #[diagnostic(help("run `lx sync` first"))]
+    NotInstalled,
+
+    #[error("the project is installed for several Lua versions: {}", .0.join(", "))]
+    #[diagnostic(help("pick one with --lua-version"))]
+    AmbiguousTree(Vec<String>),
+
+    #[error("package '{0}' contains native libraries, which cannot be bundled")]
+    NativePackage(String),
+
+    #[error("module '{module}' comes from more than one package: {}", .owners.join(", "))]
+    #[diagnostic(help("bundling several versions of a package is not supported yet"))]
+    ConflictingModule { module: String, owners: Vec<String> },
 
     #[error("module '{module}' is defined twice: {} and {}", first.display(), second.display())]
     DuplicateModule {
@@ -44,4 +59,22 @@ pub enum Error {
         path: PathBuf,
         messages: Vec<String>,
     },
+}
+
+impl From<lux_lib::project::Error> for Error {
+    fn from(error: lux_lib::project::Error) -> Self {
+        Self::Project(Box::new(error))
+    }
+}
+
+impl From<lux_lib::rockspec::toml::Error> for Error {
+    fn from(error: lux_lib::rockspec::toml::Error) -> Self {
+        Self::Toml(Box::new(error))
+    }
+}
+
+impl From<lux_lib::lockfile::Error> for Error {
+    fn from(error: lux_lib::lockfile::Error) -> Self {
+        Self::Lockfile(Box::new(error))
+    }
 }

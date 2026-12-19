@@ -22,8 +22,12 @@ It follows `require` calls whose argument is a string literal and writes those m
 Each module runs the first time it is required, as with Lua's own `require`.
 A `require` of a module that is not in the project falls through to the host's `require`.
 
-Mobun is at an early stage. It does not bundle dependencies yet,
-so it refuses a project whose `lux.toml` lists any.
+Dependencies come from the project's install tree under `.lux/`, so run `lx sync` first.
+If the tree exists for several Lua versions, pick one with `--lua-version`.
+A module that two packages ship with the same code is bundled once.
+Mobun cannot bundle packages with native libraries.
+
+Mobun is at an early stage. It refuses a bundle that would need two versions of the same module.
 
 Lua 5.5 support waits for full-moon (#1).
 

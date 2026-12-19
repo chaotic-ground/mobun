@@ -20,6 +20,9 @@ enum Command {
         /// The module to start from.
         #[arg(long, default_value = "main")]
         entry: String,
+        /// The Lua version of the install tree, if the project has several.
+        #[arg(long)]
+        lua_version: Option<String>,
         /// Where to write the bundle; standard output if omitted.
         #[arg(short, long)]
         output: Option<PathBuf>,
@@ -31,9 +34,11 @@ fn main() -> Result<()> {
         Command::Build {
             project,
             entry,
+            lua_version,
             output,
         } => {
-            let bundle = mobun::bundle(&project, &entry)?;
+            let options = mobun::Options { entry, lua_version };
+            let bundle = mobun::bundle(&project, &options)?;
             match output {
                 Some(path) => fs::write(path, bundle).into_diagnostic()?,
                 None => print!("{bundle}"),
