@@ -19,3 +19,6 @@ Lua 5.5 support waits for full-moon (#1).
 ## License
 
 Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
+
+Mobun links [lux-lib](https://github.com/lumen-oss/lux), which is licensed under LGPL-3.0-or-later,
+so a distributed Mobun binary also carries lux-lib under that license.
