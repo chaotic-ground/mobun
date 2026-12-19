@@ -1,5 +1,8 @@
-# No import block yet: the ruleset does not exist until the first local apply. After it, add one
-# with the ruleset's numeric ID, as state is not kept between runs.
+# A ruleset can be imported by its numeric ID and no other way, and state is not kept between runs.
+import {
+  id = "mobun:29990000"
+  to = github_repository_ruleset.default
+}
 resource "github_repository_ruleset" "default" {
   name        = "default"
   repository  = github_repository.this.name
