@@ -18,9 +18,24 @@ pub enum Error {
     #[diagnostic(transparent)]
     Toml(#[from] lux_lib::rockspec::toml::Error),
 
-    #[error("bundling dependencies is not supported yet: {}", .0.join(", "))]
-    #[diagnostic(help("for now Mobun bundles only projects without dependencies"))]
-    HasDependencies(Vec<String>),
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Lockfile(#[from] lux_lib::lockfile::Error),
+
+    #[error("the project's dependencies are not installed")]
+    #[diagnostic(help("run `lx sync` first"))]
+    NotInstalled,
+
+    #[error("the project is installed for several Lua versions: {}", .0.join(", "))]
+    #[diagnostic(help("pick one with --lua-version"))]
+    AmbiguousTree(Vec<String>),
+
+    #[error("package '{0}' contains native libraries, which cannot be bundled")]
+    NativePackage(String),
+
+    #[error("module '{module}' comes from more than one package: {}", .owners.join(", "))]
+    #[diagnostic(help("bundling several versions of a package is not supported yet"))]
+    ConflictingModule { module: String, owners: Vec<String> },
 
     #[error("module '{module}' is defined twice: {} and {}", first.display(), second.display())]
     DuplicateModule {

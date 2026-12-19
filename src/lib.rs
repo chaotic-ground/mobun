@@ -9,9 +9,27 @@ use std::path::Path;
 
 pub use error::Error;
 
-/// Bundles the Lux project at `project_dir`, starting from the module `entry`.
-pub fn bundle(project_dir: &Path, entry: &str) -> Result<String, Error> {
-    let project = project::Project::load(project_dir)?;
-    let graph = graph::Graph::build(&project, entry)?;
+/// What to bundle and how.
+#[derive(Debug, Clone)]
+pub struct Options {
+    /// The module to start from.
+    pub entry: String,
+    /// The Lua version of the install tree to read packages from, if there are several.
+    pub lua_version: Option<String>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            entry: "main".to_owned(),
+            lua_version: None,
+        }
+    }
+}
+
+/// Bundles the Lux project at `project_dir`.
+pub fn bundle(project_dir: &Path, options: &Options) -> Result<String, Error> {
+    let project = project::Project::load(project_dir, options.lua_version.as_deref())?;
+    let graph = graph::Graph::build(&project, &options.entry)?;
     Ok(emit::emit(&graph))
 }
