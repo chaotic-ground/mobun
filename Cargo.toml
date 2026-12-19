@@ -2,6 +2,7 @@
 name = "mobun"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.90"
 license = "MIT OR Apache-2.0"
 description = "A Lua bundler that transpiles across Lua versions and deduplicates shared dependencies"
 repository = "https://github.com/chaotic-ground/mobun"
@@ -18,3 +19,11 @@ tokio = { version = "1.54.2", features = ["rt-multi-thread"] }
 insta = "1.49.0"
 mlua = { version = "0.12.3", features = ["lua54", "vendored"] }
 tempfile = "3.27.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# An `# Errors` section takes more comment lines than no-long-comments allows.
+missing_errors_doc = "allow"
