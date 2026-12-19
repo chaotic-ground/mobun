@@ -27,6 +27,17 @@ updates:
       github-actions:
         patterns:
           - "*"
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      uv:
+        patterns:
+          - "*"
   - package-ecosystem: terraform
     directory: /.tf
     schedule:
