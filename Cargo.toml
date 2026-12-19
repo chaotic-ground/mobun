@@ -1,0 +1,11 @@
+[package]
+name = "mobun"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "A Lua bundler that transpiles across Lua versions and deduplicates shared dependencies"
+repository = "https://github.com/chaotic-ground/mobun"
+
+[dependencies]
+full_moon = { version = "3.2", features = ["lua54"] }
+lux-lib = "0.79"
