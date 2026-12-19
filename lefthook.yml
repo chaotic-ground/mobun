@@ -1,4 +1,5 @@
 ---
+# Run `lefthook install` once after cloning to set up the git hooks.
 pre-commit:
   parallel: true
   commands:
@@ -6,22 +7,8 @@ pre-commit:
       glob: "*.rs"
       run: cargo fmt --all
       stage_fixed: true
-    clippy:
-      glob: "*.rs"
-      run: cargo clippy --all-targets --locked -- -D warnings
-    rumdl:
-      glob: "*.md"
-      run: uvx rumdl check {staged_files}
-    taplo:
-      glob: "*.toml"
-      run: uvx --from taplo taplo fmt {staged_files}
-      stage_fixed: true
-    yamllint:
-      glob: "*.{yml,yaml}"
-      run: uv run --frozen --group lint yamllint --strict {staged_files}
-    typos:
-      run: uvx typos {staged_files}
+
 pre-push:
   commands:
-    test:
+    cargo-test:
       run: cargo test --locked

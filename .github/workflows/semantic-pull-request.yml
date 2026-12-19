@@ -89,7 +89,7 @@ jobs:
           while IFS= read -r file; do
             case "$file" in
               *.md | LICENSE-* | .tf/* | .github/* | updatecli/*) ;;
-              .*.toml | .yamllint.yml | .tool-versions | lefthook.yml | pyproject.toml | uv.lock) ;;
+              .*.toml | .yamllint.yml | .tool-versions | lefthook.yml) ;;
               *) echo "mobun: '$file' is mobun's own; '$type' is fine here."; exit 0 ;;
             esac
           done < "$files"

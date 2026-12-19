@@ -52,6 +52,7 @@ resource "github_repository_ruleset" "default" {
 
       dynamic "required_check" {
         for_each = [
+          "actionlint",
           "clippy",
           "no-long-comments",
           "repository-only",
