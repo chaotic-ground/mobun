@@ -4,6 +4,7 @@ mod emit;
 mod error;
 mod graph;
 mod project;
+mod sync;
 
 use std::path::Path;
 
@@ -18,6 +19,10 @@ pub struct Options {
     pub lua_version: Option<String>,
     /// Fail instead of warning when a package is bundled in more than one version.
     pub strict: bool,
+    /// Install the project's dependencies before bundling, as `lx sync` does.
+    pub sync: bool,
+    /// When installing, require the lockfile to pin every dependency already.
+    pub locked: bool,
 }
 
 /// A bundled program.
@@ -35,6 +40,8 @@ impl Default for Options {
             entry: "main".to_owned(),
             lua_version: None,
             strict: false,
+            sync: true,
+            locked: false,
         }
     }
 }
@@ -42,10 +49,17 @@ impl Default for Options {
 /// Bundles the Lux project at `project_dir`.
 ///
 /// # Errors
-/// Fails if the project or its dependencies cannot be loaded or bundled,
+/// Fails if the project or its dependencies cannot be loaded, synced or bundled,
 /// if a module cannot be found, read or parsed, or on duplicates with `strict`.
 pub fn bundle(project_dir: &Path, options: &Options) -> Result<Bundle, Error> {
-    let project = project::Project::load(project_dir, options.lua_version.as_deref())?;
+    let lua_version = options.lua_version.as_deref();
+    let project = project::Project::load(project_dir, |root| {
+        if options.sync {
+            sync::sync(project_dir, lua_version, options.locked)
+        } else {
+            project::installed_tree(&root.join(".lux"), lua_version)
+        }
+    })?;
     let graph = graph::Graph::build(&project, &options.entry)?;
     let duplicates: Vec<String> = graph
         .duplicates

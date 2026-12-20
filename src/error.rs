@@ -22,8 +22,30 @@ pub enum Error {
     #[diagnostic(transparent)]
     Lockfile(Box<lux_lib::lockfile::Error>),
 
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Workspace(Box<lux_lib::workspace::Error>),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Config(Box<lux_lib::config::Error>),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Sync(Box<lux_lib::drivers::sync::Error>),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Tree(Box<lux_lib::workspace::TreeError>),
+
+    #[error("unknown Lua version: {0}")]
+    LuaVersion(String),
+
+    #[error("failed to start the async runtime")]
+    Runtime(#[source] std::io::Error),
+
     #[error("the project's dependencies are not installed")]
-    #[diagnostic(help("run `lx sync` first"))]
+    #[diagnostic(help("let Mobun install them, or run `lx sync` first"))]
     NotInstalled,
 
     #[error("the project is installed for several Lua versions: {}", .0.join(", "))]
@@ -76,5 +98,29 @@ impl From<lux_lib::rockspec::toml::Error> for Error {
 impl From<lux_lib::lockfile::Error> for Error {
     fn from(error: lux_lib::lockfile::Error) -> Self {
         Self::Lockfile(Box::new(error))
+    }
+}
+
+impl From<lux_lib::workspace::Error> for Error {
+    fn from(error: lux_lib::workspace::Error) -> Self {
+        Self::Workspace(Box::new(error))
+    }
+}
+
+impl From<lux_lib::config::Error> for Error {
+    fn from(error: lux_lib::config::Error) -> Self {
+        Self::Config(Box::new(error))
+    }
+}
+
+impl From<lux_lib::drivers::sync::Error> for Error {
+    fn from(error: lux_lib::drivers::sync::Error) -> Self {
+        Self::Sync(Box::new(error))
+    }
+}
+
+impl From<lux_lib::workspace::TreeError> for Error {
+    fn from(error: lux_lib::workspace::TreeError) -> Self {
+        Self::Tree(Box::new(error))
     }
 }

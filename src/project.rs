@@ -33,7 +33,12 @@ pub struct Project {
 }
 
 impl Project {
-    pub fn load(dir: &Path, lua_version: Option<&str>) -> Result<Self, Error> {
+    /// Loads the project at `dir`. If it has dependencies, `tree` gives their install tree
+    /// from the project root.
+    pub fn load(
+        dir: &Path,
+        tree: impl FnOnce(&Path) -> Result<PathBuf, Error>,
+    ) -> Result<Self, Error> {
         let project = lux_lib::project::Project::from_exact(dir)?
             .ok_or_else(|| Error::NotAProject(dir.to_path_buf()))?;
         let has_dependencies = project
@@ -54,15 +59,14 @@ impl Project {
             packages: BTreeMap::new(),
         };
         if has_dependencies {
-            loaded.load_packages(&project.root().join(".lux"), lua_version)?;
+            loaded.load_packages(&tree(project.root())?)?;
         }
         Ok(loaded)
     }
 
     /// Reads every package in the project's install tree.
     /// Lux may install one version twice under different IDs; those become one package.
-    fn load_packages(&mut self, lux_dir: &Path, lua_version: Option<&str>) -> Result<(), Error> {
-        let tree = tree_dir(lux_dir, lua_version)?;
+    fn load_packages(&mut self, tree: &Path) -> Result<(), Error> {
         let lockfile = Lockfile::load(tree.join("lux.lock"))?;
         let label = |package: &LockedPackage| format!("{}@{}", package.name(), package.version());
         for (id, package) in lockfile.rocks() {
@@ -99,7 +103,7 @@ impl Project {
 }
 
 /// The install tree Lux keeps for one Lua version under `.lux/`.
-fn tree_dir(lux_dir: &Path, lua_version: Option<&str>) -> Result<PathBuf, Error> {
+pub fn installed_tree(lux_dir: &Path, lua_version: Option<&str>) -> Result<PathBuf, Error> {
     if let Some(version) = lua_version {
         let tree = lux_dir.join(version);
         return if tree.join("lux.lock").is_file() {

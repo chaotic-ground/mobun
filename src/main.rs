@@ -26,6 +26,12 @@ enum Command {
         /// Fail if a package would be bundled in more than one version.
         #[arg(long)]
         strict: bool,
+        /// Bundle the packages already installed instead of installing them first.
+        #[arg(long, conflicts_with = "locked")]
+        no_sync: bool,
+        /// Install only what the lockfile pins; fail if it is out of date.
+        #[arg(long)]
+        locked: bool,
         /// Where to write the bundle; standard output if omitted.
         #[arg(short, long)]
         output: Option<PathBuf>,
@@ -39,12 +45,16 @@ fn main() -> Result<()> {
             entry,
             lua_version,
             strict,
+            no_sync,
+            locked,
             output,
         } => {
             let options = mobun::Options {
                 entry,
                 lua_version,
                 strict,
+                sync: !no_sync,
+                locked,
             };
             let bundle = mobun::bundle(&project, &options)?;
             for warning in &bundle.warnings {
