@@ -32,10 +32,35 @@ local function __mobun_requirer(keys)
     return __mobun_load(key, name)
   end
 end
+local __mobun_floor = math.floor
+local function __mobun_idiv(a, b)
+  return __mobun_floor(a / b)
+end
+local __mobun_bit = bit or require("bit")
+local __mobun_band = __mobun_bit.band
+local __mobun_bor = __mobun_bit.bor
+local __mobun_bxor = __mobun_bit.bxor
+local __mobun_bnot = __mobun_bit.bnot
+local __mobun_lshift = __mobun_bit.lshift
+local __mobun_rshift = __mobun_bit.rshift
 __mobun_modules["main"] = function(...)
 local require = __mobun_requirer({})
 local unit = 10
-return unit .. " \x41\z
+local values = {
+  __mobun_idiv(7, 2),
+  __mobun_idiv(-7, 2),
+  __mobun_band(12, 10),
+  __mobun_bor(12, 3),
+  __mobun_bxor(12, 10),
+  __mobun_lshift(1, 4),
+  __mobun_rshift(256, 4),
+  __mobun_band(__mobun_bnot(0), 255),
+}
+local out = {}
+for i = 1, #values do
+  out[i] = string.format("%d", values[i])
+end
+return table.concat(out, " ") .. " " .. unit .. " \x41\z
   B\195\169"
 end
 return __mobun_modules["main"](...)

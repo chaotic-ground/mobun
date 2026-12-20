@@ -11,7 +11,7 @@ mod transpile;
 use std::path::Path;
 
 pub use error::Error;
-pub use target::{TARGETS, Target};
+pub use target::{Bitwise, TARGETS, Target};
 
 /// What to bundle and how.
 #[derive(Debug, Clone)]
@@ -89,7 +89,7 @@ pub fn bundle(project_dir: &Path, options: &Options) -> Result<Bundle, Error> {
         return Err(Error::DuplicateVersions(duplicates));
     }
     Ok(Bundle {
-        code: emit::emit(&graph),
+        code: emit::emit(&graph, target),
         warnings: duplicates,
     })
 }

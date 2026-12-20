@@ -1,35 +1,96 @@
-use std::fmt::Write;
+use std::{collections::BTreeSet, fmt::Write};
 
 use full_moon::{
     ast::{
-        Ast, LocalAssignment,
+        Ast, BinOp, Expression, LastStmt, LocalAssignment, Prefix, UnOp,
         lua52::{Goto, Label},
         lua54::Attribute,
     },
     node::Node,
-    tokenizer::{StringLiteralQuoteType, Token, TokenType},
+    tokenizer::{StringLiteralQuoteType, Token, TokenReference, TokenType},
     visitors::VisitorMut,
 };
 
-use crate::target::Target;
+use crate::target::{Bitwise, Target};
+
+/// A function the bundle defines once because a target lacks an operator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Helper {
+    FloorDivision,
+    And,
+    Or,
+    Xor,
+    Not,
+    ShiftLeft,
+    ShiftRight,
+}
+
+impl Helper {
+    fn name(self) -> &'static str {
+        match self {
+            Helper::FloorDivision => "__mobun_idiv",
+            Helper::And => "__mobun_band",
+            Helper::Or => "__mobun_bor",
+            Helper::Xor => "__mobun_bxor",
+            Helper::Not => "__mobun_bnot",
+            Helper::ShiftLeft => "__mobun_lshift",
+            Helper::ShiftRight => "__mobun_rshift",
+        }
+    }
+}
+
+/// Lua that defines `helpers` for `target`, to go before the modules.
+pub fn helper_definitions(helpers: &BTreeSet<Helper>, target: &Target) -> String {
+    let mut out = String::new();
+    if helpers.contains(&Helper::FloorDivision) {
+        out.push_str(include_str!("runtime/idiv.lua"));
+    }
+    if helpers
+        .iter()
+        .any(|helper| *helper != Helper::FloorDivision)
+    {
+        out.push_str(match target.bitwise {
+            Bitwise::Operators => "",
+            Bitwise::Bit32 => include_str!("runtime/bit32.lua"),
+            Bitwise::Bit => include_str!("runtime/bit.lua"),
+            Bitwise::None => include_str!("runtime/bits.lua"),
+        });
+    }
+    out
+}
 
 /// Rewrites `ast` so that `target` accepts it.
-/// Returns the new tree and what could not be rewritten.
-pub fn transpile(ast: Ast, target: &Target) -> (Ast, Vec<String>) {
+/// Returns the new tree, the helpers it calls, and what could not be rewritten.
+pub fn transpile(ast: Ast, target: &Target) -> (Ast, BTreeSet<Helper>, Vec<String>) {
     let mut transpiler = Transpiler {
         target: *target,
+        helpers: BTreeSet::new(),
         errors: Vec::new(),
     };
     let ast = transpiler.visit_ast(ast);
-    (ast, transpiler.errors)
+    (ast, transpiler.helpers, transpiler.errors)
 }
 
 struct Transpiler {
     target: Target,
+    helpers: BTreeSet<Helper>,
     errors: Vec<String>,
 }
 
 impl Transpiler {
+    fn binary_helper(&self, binop: &BinOp) -> Option<Helper> {
+        let bitwise = self.target.bitwise != Bitwise::Operators;
+        match binop {
+            BinOp::DoubleSlash(_) if !self.target.floor_division => Some(Helper::FloorDivision),
+            BinOp::Ampersand(_) if bitwise => Some(Helper::And),
+            BinOp::Pipe(_) if bitwise => Some(Helper::Or),
+            BinOp::Tilde(_) if bitwise => Some(Helper::Xor),
+            BinOp::DoubleLessThan(_) if bitwise => Some(Helper::ShiftLeft),
+            BinOp::DoubleGreaterThan(_) if bitwise => Some(Helper::ShiftRight),
+            _ => None,
+        }
+    }
+
     fn unsupported(&mut self, node: &impl Node, what: &str) {
         let line = node
             .start_position()
@@ -39,9 +100,74 @@ impl Transpiler {
             self.target
         ));
     }
+
+    /// `helper(args...)`, keeping the whitespace around the original expression.
+    fn call(&mut self, helper: Helper, args: &[&Expression], mut before: String) -> Expression {
+        self.helpers.insert(helper);
+        let mut after = String::new();
+        let mut texts = Vec::with_capacity(args.len());
+        for (index, arg) in args.iter().enumerate() {
+            let mut text = arg.to_string();
+            let (leading, trailing) = arg.surrounding_trivia();
+            if index == 0 && before.is_empty() && leading.iter().all(|token| is_whitespace(token)) {
+                let start = text.len() - text.trim_start().len();
+                before = text.drain(..start).collect();
+            }
+            if trailing.iter().all(|token| is_whitespace(token)) {
+                let whitespace = text.split_off(text.trim_end().len());
+                if index == args.len() - 1 {
+                    after = whitespace;
+                }
+            }
+            texts.push(text);
+        }
+        let args = texts;
+        let code = format!("return {}({}){after}", helper.name(), args.join(", "));
+        let ast = full_moon::parse(&code).expect("a helper call is valid Lua");
+        let Some(LastStmt::Return(statement)) = ast.nodes().last_stmt() else {
+            unreachable!("the helper call is a return statement");
+        };
+        let Some(Expression::FunctionCall(call)) = statement.returns().iter().next().cloned()
+        else {
+            unreachable!("the helper call returns a function call");
+        };
+        let Prefix::Name(name) = call.prefix() else {
+            unreachable!("a helper is called by name");
+        };
+        let whitespace = Token::new(TokenType::Whitespace {
+            characters: before.into(),
+        });
+        let name = TokenReference::new(
+            vec![whitespace],
+            name.token().clone(),
+            name.trailing_trivia().cloned().collect(),
+        );
+        Expression::FunctionCall(call.with_prefix(Prefix::Name(name)))
+    }
 }
 
 impl VisitorMut for Transpiler {
+    fn visit_expression_end(&mut self, expression: Expression) -> Expression {
+        match expression {
+            Expression::BinaryOperator { lhs, binop, rhs } => match self.binary_helper(&binop) {
+                Some(helper) => self.call(helper, &[&lhs, &rhs], String::new()),
+                None => Expression::BinaryOperator { lhs, binop, rhs },
+            },
+            Expression::UnaryOperator {
+                unop: UnOp::Tilde(tilde),
+                expression: operand,
+            } if self.target.bitwise != Bitwise::Operators => {
+                let before: String = tilde
+                    .leading_trivia()
+                    .filter(|token| is_whitespace(token))
+                    .map(ToString::to_string)
+                    .collect();
+                self.call(Helper::Not, &[&operand], before)
+            }
+            expression => expression,
+        }
+    }
+
     fn visit_local_assignment(&mut self, assignment: LocalAssignment) -> LocalAssignment {
         if self.target.attributes {
             return assignment;
@@ -98,6 +224,10 @@ impl VisitorMut for Transpiler {
             quote_type: *quote_type,
         })
     }
+}
+
+fn is_whitespace(token: &Token) -> bool {
+    matches!(token.token_type(), TokenType::Whitespace { .. })
 }
 
 /// Spells the escapes `target` lacks as decimal escapes, which every Lua reads.
@@ -192,9 +322,22 @@ mod tests {
 
     fn transpiled(source: &str, target: &str) -> String {
         let target: Target = target.parse().unwrap();
-        let (ast, errors) = transpile(full_moon::parse(source).unwrap(), &target);
+        let (ast, _, errors) = transpile(full_moon::parse(source).unwrap(), &target);
         assert_eq!(errors, Vec::<String>::new());
         ast.to_string()
+    }
+
+    #[test]
+    fn rewrites_operators_into_helpers() {
+        assert_eq!(
+            transpiled("local x = a // b + c & ~d\n", "lua5.2"),
+            "local x = __mobun_band(__mobun_idiv(a, b) + c, __mobun_bnot(d))\n"
+        );
+        assert_eq!(
+            transpiled("if a >> 2 == 1 then end", "lua5.1"),
+            "if __mobun_rshift(a, 2) == 1 then end"
+        );
+        assert_eq!(transpiled("x = a // b", "lua5.3"), "x = a // b");
     }
 
     #[test]
@@ -213,7 +356,7 @@ mod tests {
     fn reports_what_it_cannot_rewrite() {
         let target: Target = "lua5.1".parse().unwrap();
         let source = "local f <close> = x\ngoto done\n::done::\n";
-        let (_, errors) = transpile(full_moon::parse(source).unwrap(), &target);
+        let (_, _, errors) = transpile(full_moon::parse(source).unwrap(), &target);
         assert_eq!(
             errors,
             [
