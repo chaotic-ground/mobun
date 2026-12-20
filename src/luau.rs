@@ -74,9 +74,8 @@ pub fn shim_definitions(used: &BTreeSet<Shim>) -> String {
         .collect()
 }
 
-/// Luau loops over a table without `pairs` (`for k, v in t do`), which kalua leaves as is.
-/// A loop over one value cannot be told apart from a Lua iterator until it runs,
-/// so it goes through `__mobun_iterate`, which passes iterators through.
+/// Wraps Luau loops over a table without `pairs` (`for k, v in t do`), which kalua keeps,
+/// in `__mobun_iterate`, since only at runtime can a value be told from a Lua iterator.
 #[derive(Default)]
 struct Iteration {
     used: bool,
