@@ -42,16 +42,6 @@ impl Helper {
     }
 }
 
-/// Parses Lua 5.4 source.
-///
-/// `full_moon::parse` also reads Luau, which takes `x\n::label::` for a type assertion.
-///
-/// # Errors
-/// The parser's errors when `source` is not valid Lua 5.4.
-pub fn parse(source: &str) -> Result<Ast, Vec<full_moon::Error>> {
-    full_moon::parse_fallible(source, full_moon::LuaVersion::lua54()).into_result()
-}
-
 /// Lua that defines `helpers` for `target`, to go before the modules.
 pub fn helper_definitions(helpers: &BTreeSet<Helper>, target: &Target) -> String {
     let mut out = String::new();
@@ -261,7 +251,7 @@ impl Transpiler {
         }
         .expect("writing to a String does not fail");
 
-        match parse(&code) {
+        match crate::parse(&code) {
             Ok(ast) => ast.nodes().clone(),
             Err(errors) => {
                 self.errors.push(format!(
@@ -603,7 +593,7 @@ mod tests {
 
     fn transpiled(source: &str, target: &str) -> String {
         let target: Target = target.parse().unwrap();
-        let (ast, _, errors) = transpile(parse(source).unwrap(), &target);
+        let (ast, _, errors) = transpile(crate::parse(source).unwrap(), &target);
         assert_eq!(errors, Vec::<String>::new());
         ast.to_string()
     }
@@ -635,7 +625,7 @@ mod tests {
 
     fn errors(source: &str, target: &str) -> Vec<String> {
         let target: Target = target.parse().unwrap();
-        transpile(parse(source).unwrap(), &target).2
+        transpile(crate::parse(source).unwrap(), &target).2
     }
 
     #[test]
@@ -651,7 +641,7 @@ mod tests {
 
     #[test]
     fn parses_a_label_after_an_expression() {
-        assert!(parse("x = y\n::done::\n").is_ok());
+        assert!(crate::parse("x = y\n::done::\n").is_ok());
     }
 
     #[test]
