@@ -106,6 +106,8 @@ pub struct Target {
     pub removed: BTreeSet<Removed>,
     /// Whether a module the bundle lacks falls back to the host's `require`.
     pub host_require: bool,
+    /// Whether the standard library tables are read-only, as in Luau.
+    pub frozen_libraries: bool,
 }
 
 /// The names of the built-in targets.
@@ -131,6 +133,7 @@ impl Target {
             libraries: libraries.iter().copied().collect(),
             removed: BTreeSet::new(),
             host_require: true,
+            frozen_libraries: false,
         }
     }
 
@@ -183,16 +186,19 @@ impl Target {
             }
             // Luau is Lua 5.1 with `//`, the newer escapes and most later libraries,
             // but no `goto`, attributes, bit operators, integers, `load` or `warn`.
-            "luau" => Self::new(
-                name,
-                Syntax {
-                    floor_division: true,
-                    hex_escapes: true,
-                    unicode_escapes: true,
-                    ..Syntax::default()
-                },
-                &LUAU_LIBRARIES,
-            ),
+            "luau" => Self {
+                frozen_libraries: true,
+                ..Self::new(
+                    name,
+                    Syntax {
+                        floor_division: true,
+                        hex_escapes: true,
+                        unicode_escapes: true,
+                        ..Syntax::default()
+                    },
+                    &LUAU_LIBRARIES,
+                )
+            },
             _ => return None,
         };
         Some(target)
@@ -229,6 +235,9 @@ impl Target {
         }
         if let Some(host_require) = profile.host_require {
             target.host_require = host_require;
+        }
+        if let Some(frozen_libraries) = profile.frozen_libraries {
+            target.frozen_libraries = frozen_libraries;
         }
         Ok(target)
     }
@@ -346,6 +355,7 @@ struct Profile {
     libraries: Option<BTreeSet<Library>>,
     removed: Option<BTreeSet<Removed>>,
     host_require: Option<bool>,
+    frozen_libraries: Option<bool>,
 }
 
 /// Syntax flags a profile sets; the others come from its base.

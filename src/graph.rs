@@ -68,6 +68,8 @@ pub struct Graph {
     pub shims: BTreeSet<Shim>,
     /// Globals the rewritten modules read, so the bundle can polyfill what the target lacks.
     pub references: BTreeSet<Reference>,
+    /// Globals the rewritten modules set fields on.
+    pub written: BTreeSet<String>,
 }
 
 impl Graph {
@@ -85,7 +87,7 @@ impl Graph {
         let mut helpers = BTreeSet::new();
         let mut shims = BTreeSet::new();
         let mut dynamic = Vec::new();
-        let mut references = BTreeSet::new();
+        let mut globals = ReferenceCollector::default();
         let mut required_by: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut queue = VecDeque::from([(Owner::Project, entry.to_owned(), entry_path.clone())]);
         let mut included = BTreeMap::new();
@@ -112,14 +114,8 @@ impl Graph {
             if modules.contains_key(&key) {
                 continue;
             }
-            let (source, names, lines) = parse_module(
-                &path,
-                &name,
-                target,
-                &mut helpers,
-                &mut shims,
-                &mut references,
-            )?;
+            let (source, names, lines) =
+                parse_module(&path, &name, target, &mut helpers, &mut shims, &mut globals)?;
             dynamic.extend(lines.into_iter().map(|line| DynamicRequire {
                 path: path.clone(),
                 line,
@@ -150,7 +146,8 @@ impl Graph {
             duplicates: duplicates(project, required_by),
             helpers,
             shims,
-            references,
+            references: globals.references,
+            written: globals.written,
         })
     }
 }
@@ -233,7 +230,7 @@ fn parse_module(
     target: Option<&Target>,
     helpers: &mut BTreeSet<Helper>,
     shims: &mut BTreeSet<Shim>,
-    references: &mut BTreeSet<Reference>,
+    globals: &mut ReferenceCollector,
 ) -> Result<(String, Vec<String>, Vec<usize>), Error> {
     let mut source = strip_shebang(read(path)?);
     if path.extension().is_some_and(|ext| ext == "luau") {
@@ -261,9 +258,7 @@ fn parse_module(
         });
     }
     helpers.extend(used);
-    let mut globals = ReferenceCollector::default();
     globals.visit_ast(&ast);
-    references.extend(globals.references);
     Ok((ast.to_string(), collector.requires, collector.dynamic))
 }
 

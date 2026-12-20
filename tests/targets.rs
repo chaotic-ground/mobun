@@ -22,6 +22,7 @@ const FIXTURES: &[(&str, &str)] = &[
         "polyfill54",
         "integer float nil true nil true false true true true false",
     ),
+    ("extend", "HI! 42 aa"),
     (
         "shims",
         "hello lua legacy true 42 true 3 42 4 9 1024 12 0.75 4 1 0 1 3 0 1 3 \

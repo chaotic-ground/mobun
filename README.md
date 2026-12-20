@@ -114,6 +114,9 @@ and only on shift counts below 32.
 
 On `luau`, the bitwise operators go through `bit32`, and `load` goes through `loadstring`,
 which Roblox turns off unless a game enables it.
+Luau keeps the standard library tables read-only, so where a module sets a field on one,
+as in `function string.split(...)`, Mobun gives the bundle a local copy of that library:
+the modules see the new field, but method calls on strings (`s:split()`) still reach Luau's own.
 A `require` of a module that is not in the bundle still reaches the host's `require`,
 which takes a string path in Lune but an instance in Roblox.
 
@@ -159,6 +162,8 @@ base = "luajit2.1"
 name = "defold"
 # Whether a module missing from the bundle goes to the host's `require` (default true).
 host-require = true
+# Whether the runtime keeps the standard library tables read-only, as Luau does (default false).
+frozen-libraries = false
 # Replaces the base's list.
 libraries = ["bit", "load.env", "xpcall.args", "string.rep.sep", "math.log.base", "table.move"]
 # Lua 5.1 functions the runtime dropped, so the bundle shims them; replaces the base's list.
