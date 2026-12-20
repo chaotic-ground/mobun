@@ -76,9 +76,8 @@ const POLYFILLS: &[Polyfill] = &[
     },
 ];
 
-/// Lua that defines the polyfills `target` needs for `references`, and shadows the globals
-/// they replace with locals, so the modules after it see them and no global changes.
-/// A library table becomes a proxy that adds the missing fields and passes the rest through.
+/// Lua that defines the polyfills `target` needs for `references` as locals that shadow globals;
+/// a library table becomes a proxy that adds the missing fields and passes the rest through.
 pub fn definitions(references: &BTreeSet<Reference>, target: &Target) -> String {
     let used: Vec<&Polyfill> = POLYFILLS
         .iter()
