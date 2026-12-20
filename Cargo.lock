@@ -2140,6 +2140,7 @@ dependencies = [
  "lux-lib",
  "miette 7.6.0",
  "mlua",
+ "serde",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",

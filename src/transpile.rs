@@ -49,7 +49,7 @@ pub fn helper_definitions(helpers: &BTreeSet<Helper>, target: &Target) -> String
         .iter()
         .any(|helper| *helper != Helper::FloorDivision)
     {
-        out.push_str(match target.bitwise {
+        out.push_str(match target.bitwise() {
             Bitwise::Operators => "",
             Bitwise::Bit32 => include_str!("runtime/bit32.lua"),
             Bitwise::Bit => include_str!("runtime/bit.lua"),
@@ -63,7 +63,7 @@ pub fn helper_definitions(helpers: &BTreeSet<Helper>, target: &Target) -> String
 /// Returns the new tree, the helpers it calls, and what could not be rewritten.
 pub fn transpile(ast: Ast, target: &Target) -> (Ast, BTreeSet<Helper>, Vec<String>) {
     let mut transpiler = Transpiler {
-        target: *target,
+        target: target.clone(),
         helpers: BTreeSet::new(),
         errors: Vec::new(),
     };
@@ -79,9 +79,11 @@ struct Transpiler {
 
 impl Transpiler {
     fn binary_helper(&self, binop: &BinOp) -> Option<Helper> {
-        let bitwise = self.target.bitwise != Bitwise::Operators;
+        let bitwise = self.target.bitwise() != Bitwise::Operators;
         match binop {
-            BinOp::DoubleSlash(_) if !self.target.floor_division => Some(Helper::FloorDivision),
+            BinOp::DoubleSlash(_) if !self.target.syntax.floor_division => {
+                Some(Helper::FloorDivision)
+            }
             BinOp::Ampersand(_) if bitwise => Some(Helper::And),
             BinOp::Pipe(_) if bitwise => Some(Helper::Or),
             BinOp::Tilde(_) if bitwise => Some(Helper::Xor),
@@ -156,7 +158,7 @@ impl VisitorMut for Transpiler {
             Expression::UnaryOperator {
                 unop: UnOp::Tilde(tilde),
                 expression: operand,
-            } if self.target.bitwise != Bitwise::Operators => {
+            } if self.target.bitwise() != Bitwise::Operators => {
                 let before: String = tilde
                     .leading_trivia()
                     .filter(|token| is_whitespace(token))
@@ -169,7 +171,7 @@ impl VisitorMut for Transpiler {
     }
 
     fn visit_local_assignment(&mut self, assignment: LocalAssignment) -> LocalAssignment {
-        if self.target.attributes {
+        if self.target.syntax.attributes {
             return assignment;
         }
         let attributes: Vec<Option<Attribute>> = assignment
@@ -189,14 +191,14 @@ impl VisitorMut for Transpiler {
     }
 
     fn visit_goto(&mut self, goto: Goto) -> Goto {
-        if !self.target.goto {
+        if !self.target.syntax.goto {
             self.unsupported(&goto, "goto");
         }
         goto
     }
 
     fn visit_label(&mut self, label: Label) -> Label {
-        if !self.target.goto {
+        if !self.target.syntax.goto {
             self.unsupported(&label, "a goto label");
         }
         label
@@ -244,7 +246,7 @@ fn rewrite_escapes(literal: &str, target: &Target) -> String {
             break;
         };
         match next {
-            'x' if !target.hex_escapes => {
+            'x' if !target.syntax.hex_escapes => {
                 chars.next();
                 let digits: String = chars.by_ref().take(2).collect();
                 match u8::from_str_radix(&digits, 16) {
@@ -256,13 +258,13 @@ fn rewrite_escapes(literal: &str, target: &Target) -> String {
                     }
                 }
             }
-            'z' if !target.hex_escapes => {
+            'z' if !target.syntax.hex_escapes => {
                 chars.next();
                 while chars.peek().is_some_and(char::is_ascii_whitespace) {
                     chars.next();
                 }
             }
-            'u' if !target.unicode_escapes => {
+            'u' if !target.syntax.unicode_escapes => {
                 chars.next();
                 let mut code = String::new();
                 if chars.peek() == Some(&'{') {
