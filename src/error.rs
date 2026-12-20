@@ -66,6 +66,15 @@ pub enum Error {
         second: PathBuf,
     },
 
+    #[error("invalid Mobun settings in {}: {message}", path.display())]
+    Settings { path: PathBuf, message: String },
+
+    #[error("no module matches '{0}' from `include`")]
+    #[diagnostic(help(
+        "name a module of the project or its dependencies; end a prefix with `*` to take every module under it"
+    ))]
+    IncludeNotFound(String),
+
     #[error("entry module '{0}' is not in the project")]
     #[diagnostic(help("pass the module to start from with --entry"))]
     EntryNotFound(String),
