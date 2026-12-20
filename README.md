@@ -49,10 +49,10 @@ The built-in targets are:
 Mobun turns `//` and bitwise operators into helper functions
 (through `bit32`, LuaJIT's `bit`, or plain Lua when the target has neither),
 drops `<const>`, and rewrites `\x`, `\z` and `\u{}` string escapes.
-On Lua 5.1 it turns a `goto` to a label that ends a loop body, as in `goto continue`,
+Where the target lacks `goto`, it turns a `goto` to a label that ends a loop body, as in `goto continue`,
 into a `break` out of `repeat ... until true`.
 The bitwise helpers agree with Lua 5.3 only on 32-bit values.
-Mobun reports `<close>` (#9) and other uses of `goto` on Lua 5.1 instead of rewriting them.
+Mobun reports `<close>` (#9) and other uses of `goto` there instead of rewriting them.
 
 For another runtime, pass a TOML profile, such as `--target defold.toml`:
 
