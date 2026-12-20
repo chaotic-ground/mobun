@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-  # Finishes a release whose run failed partway: builds and attaches binaries, publishes the crate, un-drafts.
+  # Finishes a release whose run failed partway: builds and attaches binaries, then un-drafts.
   workflow_dispatch:
     inputs:
       tag:
@@ -69,44 +69,10 @@ jobs:
     with:
       tag: ${{ needs.tag.outputs.tag }}
 
-  # Trusted publishing works only once the crate exists, so the first version is published by hand.
-  crates-io:
-    needs: [tag, binaries]
-    if: ${{ !cancelled() && needs.binaries.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: crates-io
-    permissions:
-      id-token: write  # exchange the OIDC token for a crates.io token
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          ref: ${{ needs.tag.outputs.tag }}
-          persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
-        with:
-          cache: false
-      # A finishing run may follow a publish that already went through.
-      - id: published
-        run: |
-          VERSION="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
-          if curl --fail --silent --output /dev/null --user-agent "mobun-release (github.com/chaotic-ground/mobun)" \
-            "https://crates.io/api/v1/crates/mobun/$VERSION"; then
-            echo "Version $VERSION is already on crates.io"
-            echo "published=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.published.outputs.published != 'true'
-        id: auth
-        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9  # v1.0.6
-      - if: steps.published.outputs.published != 'true'
-        run: cargo publish --locked
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-
   # The release starts as a draft so assets can attach before immutable releases lock them.
   publish:
-    needs: [tag, crates-io]
-    if: ${{ !cancelled() && needs.crates-io.result == 'success' }}
+    needs: [tag, binaries]
+    if: ${{ !cancelled() && needs.binaries.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

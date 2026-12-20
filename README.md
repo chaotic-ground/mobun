@@ -10,11 +10,12 @@ It is written in Rust, resolves packages with [lux-lib](https://crates.io/crates
 
 ## Installation
 
-```sh
-cargo install --locked mobun
-```
+Download a binary for Linux, macOS or Windows from the [releases](https://github.com/chaotic-ground/mobun/releases),
+or build one with Cargo:
 
-Or download a binary for Linux, macOS or Windows from the [releases](https://github.com/chaotic-ground/mobun/releases).
+```sh
+cargo install --locked --git https://github.com/chaotic-ground/mobun --tag v0.2.0 mobun  # x-release-please-version
+```
 
 ## Usage
 

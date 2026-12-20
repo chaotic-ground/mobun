@@ -7,6 +7,9 @@
 			"include-component-in-tag": false,
 			"draft": true,
 			"force-tag-creation": true,
+			"extra-files": [
+				"README.md"
+			],
 			"exclude-paths": [
 				".tf",
 				".github",
