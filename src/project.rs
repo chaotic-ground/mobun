@@ -15,6 +15,11 @@ use crate::Error;
 /// Source directories Lux searches for modules when `lux.toml` lists none.
 const SOURCE_DIRS: [&str; 2] = ["src", "lua"];
 
+/// A project may write modules in Luau, which Mobun transpiles. Lux installs packages
+/// already transpiled, so their trees hold only Lua.
+const PROJECT_EXTENSIONS: [&str; 2] = ["lua", "luau"];
+const PACKAGE_EXTENSIONS: [&str; 1] = ["lua"];
+
 /// An installed package, identified as `name@version`.
 pub struct Package {
     pub name: String,
@@ -55,7 +60,11 @@ impl Project {
 
         let mut modules = BTreeMap::new();
         for source_dir in SOURCE_DIRS {
-            collect_modules(&project.root().join(source_dir), &mut modules)?;
+            collect_modules(
+                &project.root().join(source_dir),
+                &PROJECT_EXTENSIONS,
+                &mut modules,
+            )?;
         }
         let mut loaded = Self {
             modules,
@@ -89,7 +98,7 @@ impl Project {
                 Entry::Occupied(mut entry) => entry.get_mut().dependencies.extend(dependencies),
                 Entry::Vacant(entry) => {
                     let mut modules = BTreeMap::new();
-                    collect_modules(&root.join("src"), &mut modules)?;
+                    collect_modules(&root.join("src"), &PACKAGE_EXTENSIONS, &mut modules)?;
                     entry.insert(Package {
                         name,
                         version: package.version().clone(),
@@ -259,6 +268,7 @@ fn has_files(dir: &Path) -> bool {
 
 fn collect_modules(
     source_dir: &Path,
+    extensions: &[&str],
     modules: &mut BTreeMap<String, PathBuf>,
 ) -> Result<(), Error> {
     if !source_dir.is_dir() {
@@ -279,7 +289,10 @@ fn collect_modules(
                 .path();
             if path.is_dir() {
                 pending.push(path);
-            } else if path.extension().is_some_and(|ext| ext == "lua") {
+            } else if path
+                .extension()
+                .is_some_and(|ext| extensions.iter().any(|known| ext == *known))
+            {
                 let module = module_name(source_dir, &path);
                 if let Some(first) = modules.insert(module.clone(), path.clone()) {
                     return Err(Error::DuplicateModule {

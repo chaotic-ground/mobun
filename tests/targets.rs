@@ -6,8 +6,9 @@ const EXPECTED: &str =
     "3 -4 8 15 6 16 16 255 1 3 b,a,first,body1,loop1,loop2,body3,loop3 10 AB\u{e9}";
 
 /// Fixtures that print the same on every target, and what they print.
-const FIXTURES: [(&str, &str); 3] = [
+const FIXTURES: &[(&str, &str)] = &[
     ("transpile", EXPECTED),
+    ("luau", "26 big 8 3 2"),
     (
         "polyfill",
         "3 nil 15 1,1,2,3 7 nil true 5 ab-ab-ab [] 3 2 3.000",
@@ -16,6 +17,10 @@ const FIXTURES: [(&str, &str); 3] = [
         "string_pack",
         "feff0100007f0261626364003ff8000000000000 -2 65536 127 ab cd 1.5 21 3dcccccd 0.100000001 \
          -1 20 false integer overflow",
+    ),
+    (
+        "polyfill54",
+        "integer float nil true nil true false true true true false",
     ),
 ];
 
@@ -80,7 +85,7 @@ fn runs_the_lua54_target_in_lua54() {
 #[ignore = "needs lua5.1, lua5.2, lua5.3, lua5.4 and luajit on PATH"]
 fn runs_on_every_target() {
     let dir = tempfile::tempdir().unwrap();
-    for (fixture, expected) in FIXTURES {
+    for &(fixture, expected) in FIXTURES {
         for target in TARGETS {
             // Lua 5.2 stands in for Factorio, which adds `string.pack` to it.
             if (fixture, target) == ("string_pack", "factorio") {
