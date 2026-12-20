@@ -1,9 +1,8 @@
 ---
 name: Smoke
 
-# Bundles real LuaRocks packages (tests/smoke) and runs the bundle on every target. It reaches the
-# network, so it stays out of the required checks; a weekly run notices when a new package release
-# breaks it.
+# Bundles real LuaRocks packages (tests/smoke) and runs them on every target. Not a required check,
+# since it reaches the network; the weekly run catches package releases that break it.
 on:
   push:
     branches: [main]
