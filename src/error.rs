@@ -91,6 +91,14 @@ pub enum Error {
         messages: Vec<String>,
     },
 
+    #[error("cannot transpile the Luau in {}", path.display())]
+    Luau {
+        path: PathBuf,
+        #[source]
+        #[diagnostic_source]
+        source: kalua::Error,
+    },
+
     #[error("invalid target profile {}: {message}", path.display())]
     Profile { path: PathBuf, message: String },
 

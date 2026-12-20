@@ -1,0 +1,111 @@
+---
+source: tests/bundle.rs
+expression: bundle
+---
+local __mobun_host_require = require
+local __mobun_package_loaded = package.loaded
+local __mobun_modules = {}
+local __mobun_loaded = {}
+local __mobun_loading = {}
+local __mobun_included = {}
+local function __mobun_load(key, name)
+  local loaded = __mobun_loaded[key]
+  if loaded ~= nil then
+    return loaded
+  end
+  if __mobun_loading[key] then
+    error("loop or previous error loading module '" .. name .. "'", 3)
+  end
+  __mobun_loading[key] = true
+  local result = __mobun_modules[key](name)
+  __mobun_loading[key] = nil
+  -- Like require, take what a module stored in package.loaded, as Lua 5.1's module does.
+  if result == nil then
+    -- Defined next to __mobun_host_require.
+    -- selene: allow(undefined_variable)
+    result = __mobun_package_loaded[name]
+  end
+  if result == nil then
+    result = true
+  end
+  __mobun_loaded[key] = result
+  return result
+end
+local function __mobun_requirer(keys)
+  return function(name)
+    local key = keys[name] or __mobun_included[name]
+    if key == nil then
+      -- Defined by host_require.lua or no_host_require.lua, which the bundle puts first.
+      -- selene: allow(undefined_variable)
+      return __mobun_host_require(name)
+    end
+    return __mobun_load(key, name)
+  end
+end
+if not table.find then
+table.find = function(t, value, init)
+	for i = init or 1, #t do
+		if t[i] == value then
+			return i
+		end
+	end
+end
+end
+local __mobun_next = next
+local __mobun_getmetatable = getmetatable
+local __mobun_type = type
+local function __mobun_iterate(iterator, ...)
+  if __mobun_type(iterator) ~= "table" then
+    return iterator, ...
+  end
+  local metatable = __mobun_getmetatable(iterator)
+  if __mobun_type(metatable) == "table" then
+    if metatable.__iter then
+      return metatable.__iter(iterator)
+    end
+    if metatable.__call then
+      return iterator, ...
+    end
+  end
+  return __mobun_next, iterator
+end
+__mobun_modules["list"] = function(...)
+local require = __mobun_requirer({})
+local list = {}
+
+function list.index(items, item)	
+return table.find(items, item)
+end
+
+return list
+end
+__mobun_modules["main"] = function(...)
+local require = __mobun_requirer({ ["list"] = "list", ["shapes"] = "shapes" })
+local area = require('shapes')
+local list = require('list')
+
+
+
+local total = 0
+for _, shape in __mobun_iterate({ { width = 2, height = 3 }, { width = 4, height = 5 } }) do
+	total =total+ area(shape)
+end
+
+local odd = {}
+for i = 1, 6 do
+local __DARKLUA_CONTINUE_2=false repeat	if i % 2 == 0 then
+__DARKLUA_CONTINUE_2=true		break
+	end
+	table.insert(odd, i)
+__DARKLUA_CONTINUE_2=true until true if not __DARKLUA_CONTINUE_2 then break end end
+
+local size = total > 20 and"big" or"small"
+return string.format('%s %s %s %s %s', tostring(total), tostring(size), tostring(total // 3), tostring(list.index(odd, 5)), tostring(table.find(odd, 3)))
+end
+__mobun_modules["shapes"] = function(...)
+local require = __mobun_requirer({})
+return function(shape)	
+return shape.width * shape.height
+end
+end
+return __mobun_modules["main"](...)

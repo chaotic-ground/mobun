@@ -12,6 +12,7 @@ use full_moon::{
 
 use crate::{
     Error,
+    luau::{self, Shim},
     polyfill::{Reference, ReferenceCollector},
     project::Project,
     target::Target,
@@ -63,6 +64,8 @@ pub struct Graph {
     pub duplicates: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
     /// Functions the rewritten modules call in place of operators the target lacks.
     pub helpers: BTreeSet<Helper>,
+    /// Luau standard library functions the Luau modules use.
+    pub shims: BTreeSet<Shim>,
     /// Globals the rewritten modules read, so the bundle can polyfill what the target lacks.
     pub references: BTreeSet<Reference>,
 }
@@ -80,6 +83,7 @@ impl Graph {
         };
         let mut modules = BTreeMap::new();
         let mut helpers = BTreeSet::new();
+        let mut shims = BTreeSet::new();
         let mut dynamic = Vec::new();
         let mut references = BTreeSet::new();
         let mut required_by: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -108,8 +112,14 @@ impl Graph {
             if modules.contains_key(&key) {
                 continue;
             }
-            let (source, names, lines) =
-                parse_module(&path, target, &mut helpers, &mut references)?;
+            let (source, names, lines) = parse_module(
+                &path,
+                &name,
+                target,
+                &mut helpers,
+                &mut shims,
+                &mut references,
+            )?;
             dynamic.extend(lines.into_iter().map(|line| DynamicRequire {
                 path: path.clone(),
                 line,
@@ -139,6 +149,7 @@ impl Graph {
             modules,
             duplicates: duplicates(project, required_by),
             helpers,
+            shims,
             references,
         })
     }
@@ -214,15 +225,25 @@ fn read(path: &Path) -> Result<String, Error> {
     })
 }
 
-/// Reads a module, rewritten for `target` if given, the names it requires, and the lines of
-/// the `require` calls whose names it cannot tell.
+/// Reads the module `name`, rewritten for `target` if given, the names it requires, and the
+/// lines of the `require` calls whose names it cannot tell. A Luau module becomes Lua first.
 fn parse_module(
     path: &Path,
+    name: &str,
     target: Option<&Target>,
     helpers: &mut BTreeSet<Helper>,
+    shims: &mut BTreeSet<Shim>,
     references: &mut BTreeSet<Reference>,
 ) -> Result<(String, Vec<String>, Vec<usize>), Error> {
-    let source = strip_shebang(read(path)?);
+    let mut source = strip_shebang(read(path)?);
+    if path.extension().is_some_and(|ext| ext == "luau") {
+        let (lua, used) = luau::transpile(&source, name).map_err(|source| Error::Luau {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        source = lua;
+        shims.extend(used);
+    }
     let ast = crate::parse(&source).map_err(|errors| Error::Parse {
         path: path.to_path_buf(),
         messages: errors.iter().map(ToString::to_string).collect(),

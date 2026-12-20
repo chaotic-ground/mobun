@@ -3,6 +3,7 @@
 mod emit;
 mod error;
 mod graph;
+mod luau;
 mod polyfill;
 mod project;
 mod shim;
