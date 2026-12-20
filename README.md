@@ -30,6 +30,11 @@ Each package version is bundled once, however many packages depend on it.
 When packages need different versions of one package, Mobun bundles each version
 and gives every package the version it depends on, as `lux.loader` does at runtime.
 Those copies keep separate state, so Mobun warns about them; `--strict` makes it an error.
+`--unify` merges versions that Cargo would treat as compatible
+(same major version, same minor for `0.x`, same patch for `0.0.x`) into the newest of them
+and reports each replacement.
+LuaRocks versions do not promise semantic versioning, and the bundle then differs from what `lx run` loads,
+so whether a package's versions can stand in for each other is your call.
 Mobun cannot bundle packages with native libraries.
 
 `--target` rewrites the bundle for the runtime it will run on.
@@ -49,8 +54,10 @@ The built-in targets are:
 Mobun turns `//` and bitwise operators into helper functions
 (through `bit32`, LuaJIT's `bit`, or plain Lua when the target has neither),
 drops `<const>`, and rewrites `\x`, `\z` and `\u{}` string escapes.
+Where the target lacks `goto`, it turns a `goto` to a label that ends a loop body, as in `goto continue`,
+into a `break` out of `repeat ... until true`.
 The bitwise helpers agree with Lua 5.3 only on 32-bit values.
-Mobun reports `<close>` (#9) and `goto` on Lua 5.1 (#10) instead of rewriting them.
+Mobun reports `<close>` (#9) and other uses of `goto` there instead of rewriting them.
 
 Code written for an older Lua also runs on a newer target.
 Mobun points calls to functions the target removed, such as `unpack`, `loadstring`,

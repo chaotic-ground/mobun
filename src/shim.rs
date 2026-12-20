@@ -507,7 +507,7 @@ mod tests {
 
     fn shimmed(source: &str, target: &str) -> (String, Vec<Shim>) {
         let target: Target = target.parse().unwrap();
-        let (ast, shims, errors) = apply(full_moon::parse(source).unwrap(), &target);
+        let (ast, shims, errors) = apply(crate::parse(source).unwrap(), &target);
         assert_eq!(errors, Vec::<String>::new());
         (ast.to_string(), shims.into_iter().collect())
     }
@@ -560,10 +560,7 @@ mod tests {
     #[test]
     fn reports_what_no_shim_covers() {
         let target: Target = "lua5.2".parse().unwrap();
-        let (_, _, errors) = apply(
-            full_moon::parse("local p = newproxy(true)").unwrap(),
-            &target,
-        );
+        let (_, _, errors) = apply(crate::parse("local p = newproxy(true)").unwrap(), &target);
         assert_eq!(errors, ["line 1: newproxy is not supported on lua5.2"]);
     }
 

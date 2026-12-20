@@ -2,7 +2,7 @@ use std::{fs, path::Path, process::Command};
 
 use mobun::{Options, TARGETS, Target};
 
-const EXPECTED: &str = "3 -4 8 15 6 16 16 255 10 AB\u{e9}";
+const EXPECTED: &str = "3 -4 8 15 6 16 16 255 1 3 10 AB\u{e9}";
 
 /// What the `shims` fixture, written for Lua 5.1, returns on every target.
 /// It needs the debug library, which mlua leaves out, so it runs only on real interpreters.
