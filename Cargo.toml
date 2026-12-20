@@ -6,6 +6,11 @@ rust-version = "1.90"
 license = "MIT OR Apache-2.0"
 description = "A Lua bundler that transpiles across Lua versions and deduplicates shared dependencies"
 repository = "https://github.com/chaotic-ground/mobun"
+readme = "README.md"
+keywords = ["lua", "bundler", "transpiler", "luajit", "lux"]
+categories = ["command-line-utilities", "development-tools::build-utils"]
+# The tests' fixtures and the repository's tooling stay out of the published crate.
+include = ["/src", "/LICENSE-APACHE", "/LICENSE-MIT", "/README.md", "/CHANGELOG.md"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
