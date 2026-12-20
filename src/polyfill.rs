@@ -1,7 +1,9 @@
 use std::{collections::BTreeSet, fmt::Write};
 
 use full_moon::{
-    ast::{FunctionCall, Index, Prefix, Suffix, Var, VarExpression},
+    ast::{
+        Assignment, FunctionCall, FunctionDeclaration, Index, Prefix, Suffix, Var, VarExpression,
+    },
     tokenizer::TokenReference,
     visitors::Visitor,
 };
@@ -111,9 +113,26 @@ const POLYFILLS: &[Polyfill] = &[
     },
 ];
 
+/// The standard library tables a target may freeze.
+const LIBRARIES: [&str; 9] = [
+    "bit32",
+    "coroutine",
+    "debug",
+    "io",
+    "math",
+    "os",
+    "string",
+    "table",
+    "utf8",
+];
+
 /// Lua that defines the polyfills `target` needs for `references` as locals that shadow globals;
-/// a library table becomes a proxy that adds the missing fields and passes the rest through.
-pub fn definitions(references: &BTreeSet<Reference>, target: &Target) -> String {
+/// a library table becomes a proxy that adds fields, and keeps those set on it if `written` and frozen.
+pub fn definitions(
+    references: &BTreeSet<Reference>,
+    written: &BTreeSet<String>,
+    target: &Target,
+) -> String {
     let used: Vec<&Polyfill> = POLYFILLS
         .iter()
         .filter(|polyfill| {
@@ -145,26 +164,43 @@ pub fn definitions(references: &BTreeSet<Reference>, target: &Target) -> String 
     for (name, local) in globals {
         writeln!(out, "local {name} = {local}").expect("writing to a String does not fail");
     }
+    if target.frozen_libraries {
+        for library in LIBRARIES {
+            if written.contains(library) && !fields.iter().any(|(name, _)| *name == library) {
+                fields.push((library, Vec::new()));
+            }
+        }
+    }
     for (library, entries) in fields {
         let entries: Vec<String> = entries
             .iter()
             .map(|(field, local)| format!("{field} = {local}"))
             .collect();
+        let entries = if entries.is_empty() {
+            "{}".to_owned()
+        } else {
+            format!("{{ {} }}", entries.join(", "))
+        };
+        let new_index = if target.frozen_libraries && written.contains(library) {
+            String::new()
+        } else {
+            format!(", __newindex = {library}")
+        };
         writeln!(
             out,
-            "local {library} = setmetatable({{ {} }}, {{ __index = {library}, __newindex = {library} }})",
-            entries.join(", ")
+            "local {library} = setmetatable({entries}, {{ __index = {library}{new_index} }})",
         )
         .expect("writing to a String does not fail");
     }
     out
 }
 
-/// Collects the global names a module reads and the fields it takes from them.
-/// Locals that shadow a global count too, which at worst adds an unused polyfill.
+/// Collects the global names a module reads and the fields it takes from them,
+/// and the globals it sets fields on. Locals that shadow a global count too.
 #[derive(Default)]
 pub struct ReferenceCollector {
     pub references: BTreeSet<Reference>,
+    pub written: BTreeSet<String>,
 }
 
 impl ReferenceCollector {
@@ -181,6 +217,28 @@ impl ReferenceCollector {
 }
 
 impl Visitor for ReferenceCollector {
+    fn visit_assignment(&mut self, assignment: &Assignment) {
+        for var in assignment.variables() {
+            if let Var::Expression(var) = var
+                && let Prefix::Name(name) = var.prefix()
+                && var.suffixes().count() == 1
+                && matches!(var.suffixes().next(), Some(Suffix::Index(_)))
+            {
+                self.written.insert(name_of(name));
+            }
+        }
+    }
+
+    fn visit_function_declaration(&mut self, declaration: &FunctionDeclaration) {
+        let name = declaration.name();
+        let path = name.names().len() + usize::from(name.method_name().is_some());
+        if path == 2
+            && let Some(first) = name.names().iter().next()
+        {
+            self.written.insert(name_of(first));
+        }
+    }
+
     fn visit_function_call(&mut self, call: &FunctionCall) {
         self.record(call.prefix(), call.suffixes());
     }
@@ -230,7 +288,7 @@ mod tests {
     fn emits_only_what_the_target_lacks_and_the_code_uses() {
         let found = references("return table.pack(1), table.move, load");
         let lua51 = Target::builtin("lua5.1").unwrap();
-        let out = definitions(&found, &lua51);
+        let out = definitions(&found, &BTreeSet::new(), &lua51);
         assert!(out.contains("local load = __mobun_load\n"));
         assert!(out.contains(
             "local table = setmetatable({ pack = __mobun_table_pack, unpack = __mobun_table_unpack, \
@@ -239,20 +297,60 @@ mod tests {
         assert!(!out.contains("__mobun_string_rep"));
 
         let luajit = Target::builtin("luajit2.1").unwrap();
-        let out = definitions(&found, &luajit);
+        let out = definitions(&found, &BTreeSet::new(), &luajit);
         assert!(out.contains("__mobun_table_pack"));
         assert!(!out.contains("__mobun_table_move"));
         assert!(!out.contains("__mobun_load"));
-        assert_eq!(definitions(&found, &Target::builtin("lua5.4").unwrap()), "");
+        assert_eq!(
+            definitions(
+                &found,
+                &BTreeSet::new(),
+                &Target::builtin("lua5.4").unwrap()
+            ),
+            ""
+        );
     }
 
     #[test]
     fn polyfills_string_pack_where_the_target_lacks_it() {
         let found = references("return string.unpack('i4', s)");
-        let out = definitions(&found, &Target::builtin("lua5.2").unwrap());
+        let out = definitions(
+            &found,
+            &BTreeSet::new(),
+            &Target::builtin("lua5.2").unwrap(),
+        );
         assert!(out.contains("unpack = __mobun_string_unpack"));
         assert_eq!(
-            definitions(&found, &Target::builtin("factorio").unwrap()),
+            definitions(
+                &found,
+                &BTreeSet::new(),
+                &Target::builtin("factorio").unwrap()
+            ),
+            ""
+        );
+    }
+
+    #[test]
+    fn keeps_fields_set_on_frozen_libraries() {
+        let mut collector = ReferenceCollector::default();
+        collector.visit_ast(
+            &full_moon::parse(
+                "function string.split() end\nfunction table:x() end\nmath.tau = 6\nfoo.bar.baz = 1\n\
+                 function os.a.b() end\nlocal t = {}\nt.x = 1",
+            )
+            .unwrap(),
+        );
+        let expected: BTreeSet<String> = ["string", "table", "math", "t"].map(str::to_owned).into();
+        assert_eq!(collector.written, expected);
+
+        let luau = Target::builtin("luau").unwrap();
+        let out = definitions(&collector.references, &collector.written, &luau);
+        assert!(out.contains("local string = setmetatable({}, { __index = string })\n"));
+        assert!(out.contains("local math = setmetatable({}, { __index = math })\n"));
+        assert!(!out.contains("local foo"));
+        let lua51 = Target::builtin("lua5.1").unwrap();
+        assert_eq!(
+            definitions(&collector.references, &collector.written, &lua51),
             ""
         );
     }

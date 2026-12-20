@@ -16,7 +16,11 @@ pub fn emit(graph: &Graph, target: Option<&Target>) -> String {
     out.push_str(&luau::shim_definitions(&graph.shims));
     if let Some(target) = target {
         out.push_str(&transpile::helper_definitions(&graph.helpers, target));
-        out.push_str(&polyfill::definitions(&graph.references, target));
+        out.push_str(&polyfill::definitions(
+            &graph.references,
+            &graph.written,
+            target,
+        ));
     }
     for (name, key) in &graph.included {
         writeln!(
