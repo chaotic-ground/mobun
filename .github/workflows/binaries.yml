@@ -49,12 +49,19 @@ jobs:
         with:
           cache: false
           target: ${{ matrix.target }}
-      # lux-lib needs OpenSSL only on Linux; linking it statically keeps the binary off the host's libssl.
+      # lux-lib needs OpenSSL only on Linux; a static link keeps the binary off the host's libssl.
+      # openssl-sys links statically only with an explicit library directory, never through pkg-config.
+      - if: runner.os == 'Linux'
+        run: |
+          {
+            echo OPENSSL_STATIC=1
+            echo "OPENSSL_LIB_DIR=/usr/lib/$(gcc -print-multiarch)"
+            echo OPENSSL_INCLUDE_DIR=/usr/include
+          } >> "$GITHUB_ENV"
       - run: cargo build --release --locked --target "$TARGET"
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
-          OPENSSL_STATIC: ${{ runner.os == 'Linux' && '1' || '' }}
       - name: Package
         id: package
         shell: bash
@@ -68,7 +75,13 @@ jobs:
           mkdir -p "dist/$name"
           cp "target/$TARGET/release/$exe" LICENSE-MIT LICENSE-APACHE README.md "dist/$name/"
           "dist/$name/$exe" --version
-          if [[ "$RUNNER_OS" == Linux ]]; then ldd "dist/$name/$exe"; fi
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            ldd "dist/$name/$exe"
+            if ldd "dist/$name/$exe" | grep -E 'lib(ssl|crypto)\.so'; then
+              echo "::error::OpenSSL is linked dynamically"
+              exit 1
+            fi
+          fi
           cd dist
           if [[ "$RUNNER_OS" == Windows ]]; then
             7z a -tzip "$name.zip" "$name" > /dev/null
