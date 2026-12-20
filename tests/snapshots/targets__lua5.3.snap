@@ -39,6 +39,8 @@ end
 local __mobun_getmetatable = debug and debug.getmetatable or getmetatable
 local __mobun_unpack = rawget(table, "unpack") or unpack
 local __mobun_done = {}
+local __mobun_break = {}
+local __mobun_goto = {}
 
 local function __mobun_closer(value)
   local metatable = __mobun_getmetatable(value)
@@ -126,6 +128,30 @@ for i = 1, 3 do
   ::skip::
   end))
 end
+for i = 1, 3 do
+  local _ = open("stop" .. i)
+  __mobun_closable(_, "_")
+  local __mobun_r = __mobun_pack(__mobun_close(_, pcall(function()
+  if i == 2 then
+    return __mobun_break
+  end
+  return __mobun_done
+  end)))
+  if __mobun_r[1] == __mobun_break then
+    break
+  end
+end
+local tries = 0
+repeat
+local __mobun_until
+  tries = tries + 1
+  local _ = open("try" .. tries)
+  __mobun_closable(_, "_")
+  __mobun_close(_, pcall(function()
+  local enough = tries == 2
+__mobun_until = enough
+  end))
+until __mobun_until
 local out = {}
 for i = 1, #values do
   out[i] = string.format("%d", values[i])

@@ -32,6 +32,18 @@ for i = 1, 3 do
   closed[#closed + 1] = "body" .. i
   ::skip::
 end
+for i = 1, 3 do
+  local _ <close> = open("stop" .. i)
+  if i == 2 then
+    break
+  end
+end
+local tries = 0
+repeat
+  tries = tries + 1
+  local _ <close> = open("try" .. tries)
+  local enough = tries == 2
+until enough
 local out = {}
 for i = 1, #values do
   out[i] = string.format("%d", values[i])
