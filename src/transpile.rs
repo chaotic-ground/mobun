@@ -1,3 +1,5 @@
+use std::fmt::Write;
+
 use full_moon::{
     ast::{
         Ast, LocalAssignment,
@@ -116,13 +118,17 @@ fn rewrite_escapes(literal: &str, target: &Target) -> String {
                 chars.next();
                 let digits: String = chars.by_ref().take(2).collect();
                 match u8::from_str_radix(&digits, 16) {
-                    Ok(byte) => out.push_str(&format!("\\{byte:03}")),
-                    Err(_) => out.push_str(&format!("\\x{digits}")),
+                    Ok(byte) => {
+                        write!(out, "\\{byte:03}").expect("writing to a String does not fail");
+                    }
+                    Err(_) => {
+                        write!(out, "\\x{digits}").expect("writing to a String does not fail");
+                    }
                 }
             }
             'z' if !target.hex_escapes => {
                 chars.next();
-                while chars.peek().is_some_and(|c| c.is_ascii_whitespace()) {
+                while chars.peek().is_some_and(char::is_ascii_whitespace) {
                     chars.next();
                 }
             }
@@ -139,10 +145,12 @@ fn rewrite_escapes(literal: &str, target: &Target) -> String {
                 match u32::from_str_radix(&code, 16) {
                     Ok(code) => {
                         for byte in utf8_bytes(code) {
-                            out.push_str(&format!("\\{byte:03}"));
+                            write!(out, "\\{byte:03}").expect("writing to a String does not fail");
                         }
                     }
-                    Err(_) => out.push_str(&format!("\\u{{{code}}}")),
+                    Err(_) => {
+                        write!(out, "\\u{{{code}}}").expect("writing to a String does not fail");
+                    }
                 }
             }
             _ => {
@@ -158,20 +166,24 @@ fn rewrite_escapes(literal: &str, target: &Target) -> String {
 /// UTF-8 as Lua 5.3 extends it, up to 2^31.
 fn utf8_bytes(code: u32) -> Vec<u8> {
     if code < 0x80 {
-        return vec![code as u8];
+        return vec![low_byte(code)];
     }
     let mut continuation = Vec::new();
     let mut rest = code;
     let mut first_limit = 0x3f;
     while rest > first_limit {
-        continuation.push(0x80 | (rest & 0x3f) as u8);
+        continuation.push(0x80 | low_byte(rest & 0x3f));
         rest >>= 6;
         first_limit >>= 1;
     }
-    let lead_mask = !(first_limit << 1) as u8 & 0xfe;
-    let mut bytes = vec![lead_mask | rest as u8];
+    let lead_mask = !low_byte(first_limit << 1) & 0xfe;
+    let mut bytes = vec![lead_mask | low_byte(rest)];
     bytes.extend(continuation.into_iter().rev());
     bytes
+}
+
+fn low_byte(value: u32) -> u8 {
+    value.to_le_bytes()[0]
 }
 
 #[cfg(test)]
