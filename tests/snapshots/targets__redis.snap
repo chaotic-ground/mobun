@@ -49,6 +49,45 @@ local __mobun_floor = math.floor
 local function __mobun_idiv(a, b)
   return __mobun_floor(a / b)
 end
+-- Runs code under pcall and closes a <close> variable afterwards, for Lua before 5.4.
+local __mobun_getmetatable = debug and debug.getmetatable or getmetatable
+local __mobun_unpack = rawget(table, "unpack") or unpack
+local __mobun_done = {}
+
+local function __mobun_closer(value)
+  local metatable = __mobun_getmetatable(value)
+  return type(metatable) == "table" and rawget(metatable, "__close") or nil
+end
+
+local function __mobun_closable(value, name)
+  if value and not __mobun_closer(value) then
+    error("variable '" .. name .. "' got a non-closable value", 2)
+  end
+end
+
+local function __mobun_close(value, ok, ...)
+  if value then
+    local close = __mobun_closer(value)
+    if close == nil then
+      error("variable got a non-closable value", 0)
+    end
+    if ok then
+      close(value, nil)
+    else
+      close(value, (...))
+    end
+  end
+  if not ok then
+    error((...), 0)
+  end
+  return ...
+end
+
+local function __mobun_pack(...)
+  local packed = { ... }
+  packed.n = select("#", ...)
+  return packed
+end
 local __mobun_bit = bit or require("bit")
 local __mobun_band = __mobun_bit.band
 local __mobun_bor = __mobun_bit.bor
@@ -69,6 +108,45 @@ local values = {
   __mobun_rshift(256, 4),
   __mobun_band(__mobun_bnot(0), 255),
 }
+local closed = {}
+local function open(name)
+  return setmetatable({}, {
+    __close = function()
+      closed[#closed + 1] = name
+    end,
+  })
+end
+local function first()
+  local a = open("a")
+  __mobun_closable(a, "a")
+  local __mobun_r = __mobun_pack(__mobun_close(a, pcall(function()
+  local b = open("b")
+  __mobun_closable(b, "b")
+  local __mobun_r = __mobun_pack(__mobun_close(b, pcall(function()
+  return "first"
+  end)))
+  if __mobun_r[1] ~= __mobun_done then
+    return __mobun_unpack(__mobun_r, 1, __mobun_r.n)
+  end
+  return __mobun_done
+  end)))
+  if __mobun_r[1] ~= __mobun_done then
+    return __mobun_unpack(__mobun_r, 1, __mobun_r.n)
+  end
+end
+local returned = first()
+closed[#closed + 1] = returned
+for i = 1, 3 do
+  local _ = open("loop" .. i)
+  __mobun_closable(_, "_")
+  __mobun_close(_, pcall(function()
+  repeat if i == 2 then
+    break
+  end
+  closed[#closed + 1] = "body" .. i
+  until true
+  end))
+end
 local out = {}
 for i = 1, #values do
   out[i] = string.format("%d", values[i])
@@ -83,6 +161,6 @@ for i = 1, 6 do
   out[#out + 1] = i
   until true if __mobun_break then break end
 end
-return table.concat(out, " ") .. " " .. unit .. " \065B\195\169"
+return table.concat(out, " ") .. " " .. table.concat(closed, ",") .. " " .. unit .. " \065B\195\169"
 end
 return __mobun_modules["main"](...)
