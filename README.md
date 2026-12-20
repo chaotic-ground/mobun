@@ -22,6 +22,15 @@ It follows `require` calls whose argument is a string literal and writes those m
 Each module runs the first time it is required, as with Lua's own `require`.
 A `require` of a module that is not in the project falls through to the host's `require`.
 
+Project modules may be written in [Luau](https://luau.org) (`.luau`).
+Mobun turns them into Lua with [kalua](https://crates.io/crates/kalua), the transpiler Lux builds Luau packages with:
+it drops types and rewrites compound assignment, string interpolation, `continue` and `if` expressions.
+Relative and alias requires (`./util`, `@pkg/util`) become module names,
+loops over a table without `pairs` go through a helper that honors `__iter`,
+and the Luau library functions the modules use (`table.find`, `string.split`, `bit32` and others)
+are defined once at the top of the bundle when the runtime lacks them.
+`--target` then rewrites `//` and the rest for the runtime, as for Lua modules.
+
 Mobun cannot follow a `require` whose name is computed, such as `require(name)`, and warns about it.
 List the modules such calls may load under `include` in a `[mobun]` table of `lux.toml`,
 and Mobun bundles them, with what they require, for any `require` in the bundle to find:
@@ -94,11 +103,19 @@ is an error inside the bundle instead of a call to the host.
 Mobun also adds the library functions a target lacks, when the code uses them:
 `table.pack`, `table.unpack` and `table.move`,
 and the Lua 5.2 forms of `load` (with an environment), `xpcall` (with arguments),
-`string.rep` (with a separator) and `math.log` (with a base).
+`string.rep` (with a separator) and `math.log` (with a base),
+the Lua 5.3 integer functions, `warn` and `coroutine.close`.
 The polyfills are locals at the top of the bundle and change no global.
 A library a polyfill extends, such as `table`, becomes a local proxy:
 writes go through to the real table, but `pairs(table)` lists only the polyfilled fields.
 Method calls on strings, such as `s:rep(3, ",")`, still reach the host's `string` library.
+Some polyfills can only approximate:
+
+- Without an integer subtype, `math.type` calls any whole number in ±2^53 an integer, so `math.type(1.0)` is `"integer"`;
+  `math.maxinteger` and `math.mininteger` are 2^53 - 1 and -2^53, the range where floats are exact.
+- `warn` starts off, as in the standalone `lua`, and writes to `io.stderr` only where the host has `io`.
+- `coroutine.close` returns `true` for a suspended or dead coroutine but cannot stop it,
+  and cannot report the error a dead coroutine died with.
 
 For another runtime, pass a TOML profile, such as `--target defold.toml`:
 
@@ -134,5 +151,5 @@ Lua 5.5 support waits for full-moon (#1).
 
 Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
 
-Mobun links [lux-lib](https://github.com/lumen-oss/lux), which is licensed under LGPL-3.0-or-later,
-so a distributed Mobun binary also carries lux-lib under that license.
+Mobun links [lux-lib](https://github.com/lumen-oss/lux) and kalua, which are licensed under LGPL-3.0-or-later,
+so a distributed Mobun binary also carries them under that license.

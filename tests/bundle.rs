@@ -192,6 +192,28 @@ fn skips_sync_without_dependencies() {
 }
 
 #[test]
+fn bundles_luau_modules() {
+    let bundle = bundle("luau").unwrap().code;
+    insta::assert_snapshot!(bundle);
+    assert_eq!(
+        bundle.matches("if not table.find then").count(),
+        1,
+        "the shim both modules need is defined once"
+    );
+
+    let values = run(&bundle, &[]).unwrap();
+    assert_eq!(values, ["26 big 8 3 2"]);
+}
+
+#[test]
+fn rejects_luau_without_a_lua_equivalent() {
+    let dir = copy_fixture("luau");
+    fs::write(dir.path().join("src/main.luau"), "task.wait(1)\n").unwrap();
+    let error = mobun::bundle(dir.path(), &offline()).unwrap_err();
+    assert!(matches!(error, mobun::Error::Luau { .. }), "{error}");
+}
+
+#[test]
 fn bundles_included_modules_for_computed_requires() {
     let bundle = bundle("dynamic").unwrap();
     assert_eq!(bundle.warnings, Vec::<String>::new());

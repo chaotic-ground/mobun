@@ -5,11 +5,16 @@ use mobun::{Options, TARGETS, Target};
 const EXPECTED: &str = "3 -4 8 15 6 16 16 255 1 3 b,a,first,body1,loop1,loop2,body3,loop3,stop1,stop2,try1,try2 10 AB\u{e9}";
 
 /// Fixtures that print the same on every target, and what they print.
-const FIXTURES: [(&str, &str); 2] = [
+const FIXTURES: [(&str, &str); 3] = [
     ("transpile", EXPECTED),
+    ("luau", "26 big 8 3 2"),
     (
         "polyfill",
         "3 nil 15 1,1,2,3 7 nil true 5 ab-ab-ab [] 3 2 3.000",
+    ),
+    (
+        "polyfill54",
+        "integer float nil true nil true false true true true false",
     ),
 ];
 
