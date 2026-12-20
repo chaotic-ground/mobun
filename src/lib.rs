@@ -3,6 +3,7 @@
 mod emit;
 mod error;
 mod graph;
+mod luau;
 mod project;
 mod sync;
 mod target;

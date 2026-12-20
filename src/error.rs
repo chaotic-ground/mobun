@@ -82,6 +82,14 @@ pub enum Error {
         messages: Vec<String>,
     },
 
+    #[error("cannot transpile the Luau in {}", path.display())]
+    Luau {
+        path: PathBuf,
+        #[source]
+        #[diagnostic_source]
+        source: kalua::Error,
+    },
+
     #[error("failed to parse {}:\n{}", path.display(), messages.join("\n"))]
     Parse {
         path: PathBuf,

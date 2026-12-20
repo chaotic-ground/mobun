@@ -12,6 +12,7 @@ use full_moon::{
 
 use crate::{
     Error,
+    luau::{self, Shim},
     project::Project,
     target::Target,
     transpile::{self, Helper},
@@ -51,6 +52,8 @@ pub struct Graph {
     pub duplicates: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
     /// Functions the rewritten modules call in place of operators the target lacks.
     pub helpers: BTreeSet<Helper>,
+    /// Luau standard library functions the Luau modules use.
+    pub shims: BTreeSet<Shim>,
 }
 
 impl Graph {
@@ -60,6 +63,7 @@ impl Graph {
         };
         let mut modules = BTreeMap::new();
         let mut helpers = BTreeSet::new();
+        let mut shims = BTreeSet::new();
         let mut required_by: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut queue = VecDeque::from([(Owner::Project, entry.to_owned(), entry_path.clone())]);
         while let Some((owner, name, path)) = queue.pop_front() {
@@ -67,7 +71,7 @@ impl Graph {
             if modules.contains_key(&key) {
                 continue;
             }
-            let (source, names) = parse_module(&path, target, &mut helpers)?;
+            let (source, names) = parse_module(&path, &name, target, &mut helpers, &mut shims)?;
             let mut requires = BTreeMap::new();
             for required in names {
                 let Some((target, path)) = resolve(project, &owner, &required) else {
@@ -91,6 +95,7 @@ impl Graph {
             modules,
             duplicates: duplicates(project, required_by),
             helpers,
+            shims,
         })
     }
 }
@@ -147,13 +152,24 @@ fn read(path: &Path) -> Result<String, Error> {
     })
 }
 
-/// Reads a module, rewritten for `target` if given, and the names it requires.
+/// Reads the module `name`, rewritten for `target` if given, and the names it requires.
+/// A Luau module becomes Lua first.
 fn parse_module(
     path: &Path,
+    name: &str,
     target: Option<&Target>,
     helpers: &mut BTreeSet<Helper>,
+    shims: &mut BTreeSet<Shim>,
 ) -> Result<(String, Vec<String>), Error> {
-    let source = strip_shebang(read(path)?);
+    let mut source = strip_shebang(read(path)?);
+    if path.extension().is_some_and(|ext| ext == "luau") {
+        let (lua, used) = luau::transpile(&source, name).map_err(|source| Error::Luau {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        source = lua;
+        shims.extend(used);
+    }
     let ast = full_moon::parse(&source).map_err(|errors| Error::Parse {
         path: path.to_path_buf(),
         messages: errors.iter().map(ToString::to_string).collect(),
