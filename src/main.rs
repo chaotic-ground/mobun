@@ -23,6 +23,9 @@ enum Command {
         /// The Lua version of the install tree, if the project has several.
         #[arg(long)]
         lua_version: Option<String>,
+        /// Merge compatible versions of a package into the newest, as Cargo would.
+        #[arg(long)]
+        unify: bool,
         /// Fail if a package would be bundled in more than one version.
         #[arg(long)]
         strict: bool,
@@ -47,6 +50,7 @@ fn main() -> Result<()> {
             project,
             entry,
             lua_version,
+            unify,
             strict,
             target,
             no_sync,
@@ -56,12 +60,20 @@ fn main() -> Result<()> {
             let options = mobun::Options {
                 entry,
                 lua_version,
+                versions: if unify {
+                    mobun::Versions::Unify
+                } else {
+                    mobun::Versions::Locked
+                },
                 strict,
                 target,
                 sync: !no_sync,
                 locked,
             };
             let bundle = mobun::bundle(&project, &options)?;
+            for unified in &bundle.unified {
+                eprintln!("note: {unified}");
+            }
             for warning in &bundle.warnings {
                 eprintln!("warning: {warning}");
             }

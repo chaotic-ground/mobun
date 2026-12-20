@@ -133,6 +133,48 @@ fn strict_rejects_several_versions() {
     assert!(matches!(error, mobun::Error::DuplicateVersions(_)));
 }
 
+fn unified() -> mobun::Options {
+    mobun::Options {
+        versions: mobun::Versions::Unify,
+        ..offline()
+    }
+}
+
+#[test]
+fn keeps_compatible_versions_apart_by_default() {
+    let bundle = bundle("unify").unwrap();
+    assert_eq!(bundle.unified, Vec::<String>::new());
+    assert_eq!(
+        bundle.warnings,
+        ["package 'strutil' is bundled in several versions: \
+          strutil@1.0.0-1 (required by greeting@0.2.0-1); \
+          strutil@1.2.0-1 (required by shouty@1.1.0-1)"]
+    );
+    let values = run(&bundle.code, &[]).unwrap();
+    assert_eq!(values, ["hello, LUA 1", "HEY! 1.2"]);
+}
+
+#[test]
+fn unify_merges_compatible_versions_into_the_newest() {
+    let bundle = mobun::bundle(&fixture("unify"), &unified()).unwrap();
+    assert_eq!(
+        bundle.unified,
+        ["using strutil@1.2.0-1 in place of strutil@1.0.0-1 (required by greeting@0.2.0-1)"]
+    );
+    assert_eq!(bundle.warnings, Vec::<String>::new());
+    assert!(!bundle.code.contains("strutil@1.0.0-1"));
+
+    let values = run(&bundle.code, &[]).unwrap();
+    assert_eq!(values, ["hello, LUA 1.2", "HEY! 1.2"]);
+}
+
+#[test]
+fn unify_keeps_incompatible_versions() {
+    let bundle = mobun::bundle(&fixture("versions"), &unified()).unwrap();
+    assert_eq!(bundle.unified, Vec::<String>::new());
+    assert_eq!(bundle.warnings.len(), 1);
+}
+
 #[test]
 fn rejects_a_directory_without_lux_toml() {
     let dir = tempfile::tempdir().unwrap();
