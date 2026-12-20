@@ -56,7 +56,7 @@ impl Default for Options {
 ///
 /// # Errors
 /// Fails if the project or its dependencies cannot be loaded, synced or bundled,
-/// if a module cannot be found, read or parsed, or on duplicates with `strict`.
+/// if a module cannot be found, read, parsed or rewritten, or on duplicates with `strict`.
 pub fn bundle(project_dir: &Path, options: &Options) -> Result<Bundle, Error> {
     let lua_version = options.lua_version.as_deref();
     let project = project::Project::load(project_dir, |root| {
