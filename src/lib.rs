@@ -26,6 +26,8 @@ pub struct Options {
     pub entry: String,
     /// The Lua version of the install tree to read packages from, if there are several.
     pub lua_version: Option<String>,
+    /// Which versions of each package to bundle.
+    pub versions: Versions,
     /// Fail instead of warning when a package is bundled in more than one version.
     pub strict: bool,
     /// The runtime to rewrite the code for; `None` keeps the code as written.
@@ -36,6 +38,17 @@ pub struct Options {
     pub locked: bool,
 }
 
+/// Which versions of a package go into the bundle.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Versions {
+    /// The versions `lux.lock` pins, as `lx run` would load them.
+    #[default]
+    Locked,
+    /// The newest version among those compatible by Cargo's rules,
+    /// though `LuaRocks` versions do not promise semantic versioning.
+    Unify,
+}
+
 /// A bundled program.
 #[derive(Debug, Clone)]
 pub struct Bundle {
@@ -43,6 +56,8 @@ pub struct Bundle {
     pub code: String,
     /// Problems that did not stop the bundle.
     pub warnings: Vec<String>,
+    /// Package versions that [`Versions::Unify`] replaced, and with what.
+    pub unified: Vec<String>,
 }
 
 impl Default for Options {
@@ -50,6 +65,7 @@ impl Default for Options {
         Self {
             entry: "main".to_owned(),
             lua_version: None,
+            versions: Versions::Locked,
             strict: false,
             target: None,
             sync: true,
@@ -65,13 +81,18 @@ impl Default for Options {
 /// if a module cannot be found, read, parsed or rewritten, or on duplicates with `strict`.
 pub fn bundle(project_dir: &Path, options: &Options) -> Result<Bundle, Error> {
     let lua_version = options.lua_version.as_deref();
-    let project = project::Project::load(project_dir, |root| {
+    let mut project = project::Project::load(project_dir, |root| {
         if options.sync {
             sync::sync(project_dir, lua_version, options.locked)
         } else {
             project::installed_tree(&root.join(".lux"), lua_version)
         }
     })?;
+    let unified = if options.versions == Versions::Unify {
+        project.unify()
+    } else {
+        Vec::new()
+    };
     let target = options.target.as_ref();
     let graph = graph::Graph::build(&project, &options.entry, target)?;
     let duplicates: Vec<String> = graph
@@ -97,5 +118,16 @@ pub fn bundle(project_dir: &Path, options: &Options) -> Result<Bundle, Error> {
     Ok(Bundle {
         code: emit::emit(&graph, target),
         warnings: duplicates,
+        unified: unified
+            .into_iter()
+            .map(|unified| {
+                let replaced = format!("using {} in place of {}", unified.to, unified.from);
+                if unified.dependents.is_empty() {
+                    return replaced;
+                }
+                let dependents: Vec<&str> = unified.dependents.iter().map(String::as_str).collect();
+                format!("{replaced} (required by {})", dependents.join(", "))
+            })
+            .collect(),
     })
 }
