@@ -50,12 +50,20 @@ jobs:
             interpreter=${pair#*:}
             bundle="$RUNNER_TEMP/$target.lua"
             echo "::group::$target on $interpreter"
+            : > "$RUNNER_TEMP/err.txt"
             if target/release/mobun build tests/smoke --no-sync --lua-version 5.4 \
                 --target "$target" -o "$bundle" \
-              && "$interpreter" "$bundle" > "$RUNNER_TEMP/out.txt" \
+              && "$interpreter" "$bundle" > "$RUNNER_TEMP/out.txt" 2> "$RUNNER_TEMP/err.txt" \
               && diff -u tests/smoke/expected.txt "$RUNNER_TEMP/out.txt"; then
               echo "::endgroup::"
             else
+              cat "$RUNNER_TEMP/err.txt"
+              # Show the line an error names, under the module it belongs to.
+              line=$(grep -om1 "${bundle//./\\.}:[0-9]*" "$RUNNER_TEMP/err.txt" | cut -d: -f2 || true)
+              if [ -n "$line" ]; then
+                head -n "$line" "$bundle" | grep -n '^__mobun_modules\[' | tail -1
+                sed -n "$((line - 3)),$((line + 3))p" "$bundle"
+              fi
               echo "::endgroup::"
               echo "::error::the smoke bundle failed for $target on $interpreter"
               status=1
