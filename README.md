@@ -111,7 +111,8 @@ Mobun also adds the library functions a target lacks, when the code uses them:
 `string.pack`, `string.unpack` and `string.packsize`,
 and the Lua 5.2 forms of `load` (with an environment), `xpcall` (with arguments),
 `string.rep` (with a separator) and `math.log` (with a base),
-the Lua 5.3 integer functions, `warn` and `coroutine.close`.
+the Lua 5.3 integer functions, `warn` and `coroutine.close`,
+and the `utf8` library of Lua 5.4, whose `charpattern` spells the zero byte `%z` for Lua 5.1.
 The polyfills are locals at the top of the bundle and change no global.
 A library a polyfill extends, such as `table`, becomes a local proxy:
 writes go through to the real table, but `pairs(table)` lists only the polyfilled fields.

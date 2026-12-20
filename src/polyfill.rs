@@ -104,6 +104,11 @@ const POLYFILLS: &[Polyfill] = &[
         slots: &[Slot::Field("coroutine", "close")],
         lua: include_str!("runtime/polyfill/coroutine_close.lua"),
     },
+    Polyfill {
+        library: Library::Utf8,
+        slots: &[Slot::Global("utf8")],
+        lua: include_str!("runtime/polyfill/utf8.lua"),
+    },
 ];
 
 /// Lua that defines the polyfills `target` needs for `references` as locals that shadow globals;
