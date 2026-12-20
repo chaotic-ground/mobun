@@ -32,6 +32,8 @@ pub struct Project {
     pub dependencies: BTreeSet<String>,
     /// Every installed package, by `name@version`.
     pub packages: BTreeMap<String, Package>,
+    /// Module patterns from `include` in the `[mobun]` table of `lux.toml`.
+    pub include: Vec<String>,
 }
 
 impl Project {
@@ -59,6 +61,7 @@ impl Project {
             modules,
             dependencies: BTreeSet::new(),
             packages: BTreeMap::new(),
+            include: read_include(&project.toml_path())?,
         };
         if has_dependencies {
             loaded.load_packages(&tree(project.root())?)?;
@@ -103,6 +106,38 @@ impl Project {
             .collect();
         Ok(())
     }
+}
+
+/// Reads `include` from the `[mobun]` table, which Lux leaves alone.
+fn read_include(toml_path: &Path) -> Result<Vec<String>, Error> {
+    let invalid = |message: String| Error::Settings {
+        path: toml_path.to_path_buf(),
+        message,
+    };
+    let table: toml::Table = fs::read_to_string(toml_path)
+        .map_err(|source| Error::Read {
+            path: toml_path.to_path_buf(),
+            source,
+        })?
+        .parse()
+        .map_err(|error: toml::de::Error| invalid(error.message().to_owned()))?;
+    let Some(mobun) = table.get("mobun") else {
+        return Ok(Vec::new());
+    };
+    let include = mobun
+        .as_table()
+        .ok_or_else(|| invalid("`mobun` must be a table".to_owned()))?
+        .get("include");
+    let Some(include) = include else {
+        return Ok(Vec::new());
+    };
+    let not_strings = || invalid("`mobun.include` must be an array of module names".to_owned());
+    include
+        .as_array()
+        .ok_or_else(not_strings)?
+        .iter()
+        .map(|pattern| pattern.as_str().map(str::to_owned).ok_or_else(not_strings))
+        .collect()
 }
 
 /// A package version that `--unify` replaced with a newer compatible one.
