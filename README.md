@@ -1,12 +1,20 @@
 # Mobun
 
-Mobun is a Lua bundler. It is meant to:
+Mobun is a Lua bundler. It:
 
-- Bundle a Lua program and its dependencies into one file.
-- Transpile between Lua versions, so one source runs on Lua 5.1 through 5.4 and LuaJIT.
-- Include a dependency once even when several packages require it.
+- Bundles a Lua program and its dependencies into one file.
+- Transpiles between Lua versions, so one source runs on Lua 5.1 through 5.4, LuaJIT and Luau.
+- Includes a dependency once even when several packages require it.
 
 It is written in Rust, resolves packages with [lux-lib](https://crates.io/crates/lux-lib), and parses Lua with [full-moon](https://github.com/Kampfkarren/full-moon).
+
+## Installation
+
+```sh
+cargo install --locked mobun
+```
+
+Or download a binary for Linux, macOS or Windows from the [releases](https://github.com/chaotic-ground/mobun/releases).
 
 ## Usage
 
@@ -79,7 +87,14 @@ Mobun turns `//` and bitwise operators into helper functions
 drops `<const>`, and rewrites `\x`, `\z` and `\u{}` string escapes.
 Where the target lacks `goto`, it turns a `goto` to a label that ends a loop body, as in `goto continue`,
 into a `break` out of `repeat ... until true`.
-Mobun reports `<close>` (#9) and other uses of `goto` there instead of rewriting them.
+Mobun reports other uses of `goto` there instead of rewriting them.
+
+Before Lua 5.4, Mobun lowers `<close>` variables:
+the rest of the block runs inside `pcall`, and the variables' `__close` metamethods run in reverse order
+when the block ends, by falling off its end, `return`, `break`, `goto` or an error, which is then raised again.
+The raised error keeps its message but loses its traceback.
+On PUC Lua 5.1, which cannot yield across `pcall`, a coroutine cannot yield inside such a block.
+Mobun reports a `goto` that jumps into the scope of a `<close>` variable.
 
 Targets before Lua 5.3 have no integer subtype, so the rewritten operators differ in edge cases:
 
@@ -165,9 +180,11 @@ and `coroutine.close`.
 `removed` takes `lua5.0` (`math.mod`, `string.gfind`), `lua5.1` (what Lua 5.2 removed)
 and `lua5.2` (what Lua 5.3 removed).
 
-Mobun is at an early stage.
+Errors raised in a bundle point at lines of the bundle, not of the source files;
+each module starts at a `__mobun_modules["name"]` line.
 
-Lua 5.5 support waits for full-moon (#1).
+Lua 5.5 support waits for full-moon ([#1](https://github.com/chaotic-ground/mobun/issues/1)),
+and so does the syntax the latest LuaJIT backports from LuaJIT 3.0, such as `continue` and `!=` ([#22](https://github.com/chaotic-ground/mobun/issues/22)).
 
 ## License
 
