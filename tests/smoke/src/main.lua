@@ -1,0 +1,32 @@
+local argparse = require("argparse")
+local class = require("middleclass")
+local inspect = require("inspect")
+local json = require("dkjson")
+local lustache = require("lustache")
+local serpent = require("serpent")
+local say = require("say")
+local assert = require("luassert")
+
+local parser = argparse("smoke", "A smoke test")
+parser:option("--name"):default("world")
+local args = parser:parse({ "--name", "lua" })
+
+local Greeter = class("Greeter")
+function Greeter:initialize(name)
+  self.name = name
+end
+function Greeter:greet()
+  return lustache:render("hello, {{name}}", { name = self.name })
+end
+
+local data = json.decode('{"list":[1,2,3],"ok":true}')
+assert.are.same({ 1, 2, 3 }, data.list)
+assert.is_true(data.ok)
+
+say:set("smoke.greeting", "said %s")
+
+print(Greeter(args.name):greet())
+print(inspect({ a = 1, b = { "x" } }, { newline = " ", indent = "" }))
+print(serpent.line({ 1, 2, k = "v" }, { comment = false }))
+print(json.encode({ list = data.list }))
+print(say("smoke.greeting", { "once" }))
