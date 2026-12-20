@@ -90,6 +90,9 @@ pub enum Error {
         source: kalua::Error,
     },
 
+    #[error("invalid target profile {}: {message}", path.display())]
+    Profile { path: PathBuf, message: String },
+
     #[error("failed to parse {}:\n{}", path.display(), messages.join("\n"))]
     Parse {
         path: PathBuf,

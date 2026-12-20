@@ -12,7 +12,7 @@ mod transpile;
 use std::path::Path;
 
 pub use error::Error;
-pub use target::{Bitwise, TARGETS, Target};
+pub use target::{Bitwise, Library, Syntax, TARGETS, Target};
 
 /// What to bundle and how.
 #[derive(Debug, Clone)]
