@@ -29,9 +29,19 @@ pub enum Error {
         second: PathBuf,
     },
 
+    #[error("entry module '{0}' is not in the project")]
+    #[diagnostic(help("pass the module to start from with --entry"))]
+    EntryNotFound(String),
+
     #[error("failed to read {}", path.display())]
     Read {
         path: PathBuf,
         source: std::io::Error,
+    },
+
+    #[error("failed to parse {}:\n{}", path.display(), messages.join("\n"))]
+    Parse {
+        path: PathBuf,
+        messages: Vec<String>,
     },
 }
