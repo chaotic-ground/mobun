@@ -1,7 +1,10 @@
-use std::{fs, path::PathBuf};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 use clap::{Parser, Subcommand};
-use miette::{IntoDiagnostic, Result};
+use miette::{IntoDiagnostic, Result, WrapErr};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -84,10 +87,23 @@ fn main() -> Result<()> {
                 eprintln!("warning: {warning}");
             }
             match output {
-                Some(path) => fs::write(path, bundle.code).into_diagnostic()?,
+                Some(path) => write(&path, &bundle.code)
+                    .into_diagnostic()
+                    .wrap_err_with(|| format!("failed to write {}", path.display()))?,
                 None => print!("{}", bundle.code),
             }
         }
     }
     Ok(())
+}
+
+/// Writes the bundle, creating the directories above it, as `-o dist/app.lua` expects.
+fn write(path: &Path, code: &str) -> io::Result<()> {
+    if let Some(parent) = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(path, code)
 }
