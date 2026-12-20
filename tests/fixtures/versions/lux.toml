@@ -1,0 +1,7 @@
+package = "versions"
+version = "0.1.0"
+lua = ">=5.1"
+
+[dependencies]
+greeting = "0.2.0"
+shouty = "1.0.0"

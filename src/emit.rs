@@ -2,17 +2,29 @@ use std::fmt::Write;
 
 use crate::graph::Graph;
 
-/// Defines `__mobun_require`, which loads bundled modules once and on first use.
+/// Loads each bundled module once, on first use, and hands each module a `require`
+/// that resolves names to the versions that module's package depends on.
 const RUNTIME: &str = include_str!("runtime/loader.lua");
 
 pub fn emit(graph: &Graph) -> String {
     let mut out = String::from(RUNTIME);
-    for (name, module) in &graph.modules {
+    for (key, module) in &graph.modules {
+        let keys: Vec<String> = module
+            .requires
+            .iter()
+            .map(|(name, key)| format!("[{}] = {}", lua_string(name), lua_string(key)))
+            .collect();
+        let keys = if keys.is_empty() {
+            "{}".to_owned()
+        } else {
+            format!("{{ {} }}", keys.join(", "))
+        };
         let source = module.source.trim_end_matches('\n');
         writeln!(
             out,
-            "__mobun_modules[{}] = function(...)\nlocal require = __mobun_require\n{source}\nend",
-            lua_string(name)
+            "__mobun_modules[{}] = function(...)\nlocal require = __mobun_requirer({})\n{source}\nend",
+            lua_string(key),
+            keys
         )
         .expect("writing to a String does not fail");
     }
