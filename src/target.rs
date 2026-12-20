@@ -387,10 +387,22 @@ impl FromStr for Target {
             .extension()
             .is_some_and(|extension| extension == "toml")
         {
-            return Self::load(Path::new(name)).map_err(|error| error.to_string());
+            return Self::load(Path::new(name)).map_err(|error| chain(&error));
         }
         Self::builtin(name).ok_or_else(|| unknown_target(name))
     }
+}
+
+/// An error and its causes on one line, since clap shows only the message.
+fn chain(error: &dyn std::error::Error) -> String {
+    let mut message = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        message.push_str(": ");
+        message.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    message
 }
 
 impl fmt::Display for Target {
