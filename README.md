@@ -30,6 +30,11 @@ Each package version is bundled once, however many packages depend on it.
 When packages need different versions of one package, Mobun bundles each version
 and gives every package the version it depends on, as `lux.loader` does at runtime.
 Those copies keep separate state, so Mobun warns about them; `--strict` makes it an error.
+`--unify` merges versions that Cargo would treat as compatible
+(same major version, same minor for `0.x`, same patch for `0.0.x`) into the newest of them
+and reports each replacement.
+LuaRocks versions do not promise semantic versioning, and the bundle then differs from what `lx run` loads,
+so whether a package's versions can stand in for each other is your call.
 Mobun cannot bundle packages with native libraries.
 
 `--target` rewrites the bundle for an older runtime:
