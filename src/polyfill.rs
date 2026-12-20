@@ -127,8 +127,7 @@ const LIBRARIES: [&str; 9] = [
 ];
 
 /// Lua that defines the polyfills `target` needs for `references` as locals that shadow globals;
-/// a library table becomes a proxy that adds the missing fields and passes the rest through.
-/// Where the target freezes libraries, a library in `written` keeps the fields set on it instead.
+/// a library table becomes a proxy that adds fields, and keeps those set on it if `written` and frozen.
 pub fn definitions(
     references: &BTreeSet<Reference>,
     written: &BTreeSet<String>,
