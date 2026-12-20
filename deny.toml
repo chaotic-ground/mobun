@@ -28,6 +28,11 @@ crate = "lux-lib"
 allow = ["LGPL-3.0-or-later"]
 crate = "lux-macros"
 
+# kalua is Lux's Luau transpiler, under the same license.
+[[licenses.exceptions]]
+allow = ["LGPL-3.0-or-later"]
+crate = "kalua"
+
 [bans]
 # Most duplicates come from lux-lib, which Mobun cannot change.
 multiple-versions = "allow"

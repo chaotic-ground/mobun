@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use crate::{graph::Graph, polyfill, target::Target, transpile};
+use crate::{graph::Graph, luau, polyfill, target::Target, transpile};
 
 /// Loads each bundled module once, on first use, and hands each module a `require`
 /// that resolves names to the versions that module's package depends on.
@@ -13,6 +13,7 @@ pub fn emit(graph: &Graph, target: Option<&Target>) -> String {
         include_str!("runtime/no_host_require.lua")
     });
     out.push_str(RUNTIME);
+    out.push_str(&luau::shim_definitions(&graph.shims));
     if let Some(target) = target {
         out.push_str(&transpile::helper_definitions(&graph.helpers, target));
         out.push_str(&polyfill::definitions(&graph.references, target));

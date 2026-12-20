@@ -8,6 +8,7 @@ const EXPECTED: &str =
 /// Fixtures that print the same on every target, and what they print.
 const FIXTURES: [(&str, &str); 3] = [
     ("transpile", EXPECTED),
+    ("luau", "26 big 8 3 2"),
     (
         "polyfill",
         "3 nil 15 1,1,2,3 7 nil true 5 ab-ab-ab [] 3 2 3.000",
