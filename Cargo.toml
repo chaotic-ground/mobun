@@ -13,6 +13,7 @@ full_moon = { version = "3.2", features = ["lua54"] }
 kalua = "0.1.2"
 lux-lib = "0.79"
 miette = { version = "7.6.0", features = ["fancy"] }
+semver = "1.0.28"
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.21"
 tokio = { version = "1.54.2", features = ["rt-multi-thread"] }
