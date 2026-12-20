@@ -82,6 +82,20 @@ pub enum Library {
     CoroutineClose,
 }
 
+/// Functions of Lua 5.1 that a runtime dropped, which the bundle then shims.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+pub enum Removed {
+    /// `math.mod` and `string.gfind` from Lua 5.0, kept by Lua 5.1's default build only.
+    #[serde(rename = "lua5.0")]
+    Lua50,
+    /// What Lua 5.2 removed, such as `unpack`, `setfenv` and `module`.
+    #[serde(rename = "lua5.1")]
+    Lua51,
+    /// What Lua 5.3 removed, such as `math.pow` and `bit32`.
+    #[serde(rename = "lua5.2")]
+    Lua52,
+}
+
 /// A runtime the bundle has to run on: the syntax it accepts, the libraries it provides,
 /// and what the host lets a bundle do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,6 +103,7 @@ pub struct Target {
     pub name: String,
     pub syntax: Syntax,
     pub libraries: BTreeSet<Library>,
+    pub removed: BTreeSet<Removed>,
     /// Whether a module the bundle lacks falls back to the host's `require`.
     pub host_require: bool,
 }
@@ -114,26 +129,36 @@ impl Target {
             name: name.to_owned(),
             syntax,
             libraries: libraries.iter().copied().collect(),
+            removed: BTreeSet::new(),
             host_require: true,
         }
+    }
+
+    fn removing(mut self, removed: &[Removed]) -> Self {
+        self.removed.extend(removed);
+        self
     }
 
     /// The built-in target called `name`, if there is one.
     #[must_use]
     pub fn builtin(name: &str) -> Option<Self> {
         use Library::{CoroutineClose, StringPack, Warn};
+        use Removed::{Lua50, Lua51, Lua52};
         let target = match name {
             "lua5.1" => Self::new(name, Syntax::default(), &[]),
-            "lua5.2" => Self::new(name, LUA52_SYNTAX, &LUA52_LIBRARIES),
-            "lua5.3" => Self::new(name, LUA53_SYNTAX, &LUA53_LIBRARIES),
+            "lua5.2" => Self::new(name, LUA52_SYNTAX, &LUA52_LIBRARIES).removing(&[Lua50, Lua51]),
+            "lua5.3" => {
+                Self::new(name, LUA53_SYNTAX, &LUA53_LIBRARIES).removing(&[Lua50, Lua51, Lua52])
+            }
             "lua5.4" => {
-                let mut target = Self::new(name, LUA53_SYNTAX, &LUA53_LIBRARIES);
+                let mut target = Self::new(name, LUA53_SYNTAX, &LUA53_LIBRARIES)
+                    .removing(&[Lua50, Lua51, Lua52]);
                 target.syntax.attributes = true;
                 target.libraries.extend([Warn, CoroutineClose]);
                 target
             }
-            "luajit2.0" => Self::new(name, LUA52_SYNTAX, &LUAJIT20_LIBRARIES),
-            "luajit2.1" => Self::new(name, LUAJIT21_SYNTAX, &LUAJIT21_LIBRARIES),
+            "luajit2.0" => Self::new(name, LUA52_SYNTAX, &LUAJIT20_LIBRARIES).removing(&[Lua50]),
+            "luajit2.1" => Self::new(name, LUAJIT21_SYNTAX, &LUAJIT21_LIBRARIES).removing(&[Lua50]),
             "luajit" => Self::new(
                 name,
                 Syntax {
@@ -141,16 +166,18 @@ impl Target {
                     ..LUAJIT21_SYNTAX
                 },
                 &LUAJIT21_LIBRARIES,
-            ),
+            )
+            .removing(&[Lua50]),
             // Neovim may run on LuaJIT or PUC Lua 5.1, and ships `bit` with both.
-            "neovim" => Self::new(name, Syntax::default(), &[Library::Bit]),
+            "neovim" => Self::new(name, Syntax::default(), &[Library::Bit]).removing(&[Lua50]),
             // Redis scripts have no `require` and may neither create nor read unset globals.
             "redis" => Self {
                 host_require: false,
-                ..Self::new(name, Syntax::default(), &[Library::Bit])
+                ..Self::new(name, Syntax::default(), &[Library::Bit]).removing(&[Lua50])
             },
             "factorio" => {
-                let mut target = Self::new(name, LUA52_SYNTAX, &LUA52_LIBRARIES);
+                let mut target =
+                    Self::new(name, LUA52_SYNTAX, &LUA52_LIBRARIES).removing(&[Lua50, Lua51]);
                 target.libraries.insert(StringPack);
                 target
             }
@@ -197,6 +224,9 @@ impl Target {
         if let Some(libraries) = profile.libraries {
             target.libraries = libraries;
         }
+        if let Some(removed) = profile.removed {
+            target.removed = removed;
+        }
         if let Some(host_require) = profile.host_require {
             target.host_require = host_require;
         }
@@ -206,6 +236,11 @@ impl Target {
     #[must_use]
     pub fn has(&self, library: Library) -> bool {
         self.libraries.contains(&library)
+    }
+
+    #[must_use]
+    pub fn lacks(&self, removed: Removed) -> bool {
+        self.removed.contains(&removed)
     }
 
     /// How the bundle does bitwise operations on this target.
@@ -309,6 +344,7 @@ struct Profile {
     #[serde(default)]
     syntax: SyntaxProfile,
     libraries: Option<BTreeSet<Library>>,
+    removed: Option<BTreeSet<Removed>>,
     host_require: Option<bool>,
 }
 
@@ -406,6 +442,7 @@ mod tests {
             target.libraries,
             BTreeSet::from([Library::Bit, Library::Utf8])
         );
+        assert_eq!(target.removed, BTreeSet::from([Removed::Lua50]));
     }
 
     #[test]

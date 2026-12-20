@@ -5,6 +5,7 @@ use mobun::{Options, TARGETS, Target};
 const EXPECTED: &str = "3 -4 8 15 6 16 16 255 1 3 b,a,first,body1,loop1,loop2,body3,loop3,stop1,stop2,try1,try2 10 AB\u{e9}";
 
 /// Fixtures that print the same on every target, and what they print.
+/// `shims` needs the debug library, which mlua leaves out, so it runs only on real interpreters.
 const FIXTURES: &[(&str, &str)] = &[
     ("transpile", EXPECTED),
     ("luau", "26 big 8 3 2"),
@@ -20,6 +21,11 @@ const FIXTURES: &[(&str, &str)] = &[
     (
         "polyfill54",
         "integer float nil true nil true false true true true false",
+    ),
+    (
+        "shims",
+        "hello lua legacy true 42 true 3 42 4 9 1024 12 0.75 4 1 0 1 3 0 1 3 \
+         8 6 16 134217728 15 1280 2",
     ),
 ];
 
@@ -100,6 +106,11 @@ fn run_on(dir: &Path, fixture: &str, target: &str, expected: &str) {
     let Some(interpreter) = interpreter(target) else {
         return;
     };
+    // Lua 5.1 code that creates globals cannot run in the Redis sandbox,
+    // and Luau has neither `module` nor the debug functions its shim needs.
+    if fixture == "shims" && (target == "redis" || target == "luau") {
+        return;
+    }
     let bundle = bundle_fixture(fixture, target);
     let output = if target == "luau" {
         // The luau CLI runs only files, and has neither `dofile` nor `io`.

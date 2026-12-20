@@ -6,6 +6,7 @@ mod graph;
 mod luau;
 mod polyfill;
 mod project;
+mod shim;
 mod sync;
 mod target;
 mod transpile;

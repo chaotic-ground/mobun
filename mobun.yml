@@ -5,3 +5,21 @@ globals:
     any: true
   bit32:
     any: true
+  # Functions that only some runtimes have, which shims fall back on or replace.
+  debug.upvaluejoin:
+    any: true
+  gcinfo:
+    any: true
+  math.log:
+    args:
+      - type: number
+      - required: false
+        type: number
+  math.mod:
+    any: true
+  package.searchers:
+    property: read-only
+  string.gfind:
+    any: true
+  table.unpack:
+    any: true

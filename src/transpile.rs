@@ -15,7 +15,10 @@ use full_moon::{
 mod close;
 mod goto;
 
-use crate::target::{Bitwise, Target};
+use crate::{
+    shim::{self, Shim},
+    target::{Bitwise, Target},
+};
 
 /// A function the bundle defines once because a target lacks an operator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -28,6 +31,8 @@ pub enum Helper {
     ShiftLeft,
     ShiftRight,
     Close,
+    /// A function the target removed, which references now point to.
+    Shim(Shim),
 }
 
 impl Helper {
@@ -41,6 +46,7 @@ impl Helper {
             Helper::ShiftLeft => "__mobun_lshift",
             Helper::ShiftRight => "__mobun_rshift",
             Helper::Close => "__mobun_close",
+            Helper::Shim(_) => unreachable!("a shim replaces a name, not an operator"),
         }
     }
 }
@@ -54,10 +60,17 @@ pub fn helper_definitions(helpers: &BTreeSet<Helper>, target: &Target) -> String
     if helpers.contains(&Helper::Close) {
         out.push_str(include_str!("runtime/close.lua"));
     }
-    if helpers
-        .iter()
-        .any(|helper| !matches!(helper, Helper::FloorDivision | Helper::Close))
-    {
+    if helpers.iter().any(|helper| {
+        matches!(
+            helper,
+            Helper::And
+                | Helper::Or
+                | Helper::Xor
+                | Helper::Not
+                | Helper::ShiftLeft
+                | Helper::ShiftRight
+        )
+    }) {
         out.push_str(match target.bitwise() {
             Bitwise::Operators => "",
             Bitwise::Bit32 => include_str!("runtime/bit32.lua"),
@@ -65,6 +78,12 @@ pub fn helper_definitions(helpers: &BTreeSet<Helper>, target: &Target) -> String
             Bitwise::None => include_str!("runtime/bits.lua"),
         });
     }
+    out.push_str(&shim::definitions(helpers.iter().filter_map(
+        |helper| match helper {
+            Helper::Shim(shim) => Some(*shim),
+            _ => None,
+        },
+    )));
     out
 }
 
@@ -82,6 +101,11 @@ pub fn transpile(ast: Ast, target: &Target) -> (Ast, BTreeSet<Helper>, Vec<Strin
     if !target.syntax.goto {
         Visitor::visit_ast(&mut transpiler, &ast);
     }
+    let (ast, shims, errors) = shim::apply(ast, target);
+    transpiler
+        .helpers
+        .extend(shims.into_iter().map(Helper::Shim));
+    transpiler.errors.extend(errors);
     (ast, transpiler.helpers, transpiler.errors)
 }
 

@@ -13,6 +13,12 @@ local function __mobun_load(key, name)
   __mobun_loading[key] = true
   local result = __mobun_modules[key](name)
   __mobun_loading[key] = nil
+  -- Like require, take what a module stored in package.loaded, as Lua 5.1's module does.
+  if result == nil then
+    -- Defined next to __mobun_host_require.
+    -- selene: allow(undefined_variable)
+    result = __mobun_package_loaded[name]
+  end
   if result == nil then
     result = true
   end

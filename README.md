@@ -127,6 +127,14 @@ Some polyfills can only approximate:
 - `string.pack` follows Lua 5.4 on 64-bit Linux, little-endian with 8-byte `j` and `T`,
   but integers past 2^53 lose precision as the host's numbers do.
 
+Code written for an older Lua also runs on a newer target.
+Mobun points calls to functions the target removed, such as `unpack`, `loadstring`,
+`setfenv`, `getfenv`, `module`, `table.getn`, `math.pow` and `bit32`, at shims in the bundle,
+and leaves the global environment alone.
+The `setfenv`, `getfenv` and `module` shims need the debug library,
+and `setfenv` cannot change the global environment with level 0.
+Mobun reports `newproxy`, which no shim can bring back.
+
 For another runtime, pass a TOML profile, such as `--target defold.toml`:
 
 ```toml
@@ -138,6 +146,8 @@ name = "defold"
 host-require = true
 # Replaces the base's list.
 libraries = ["bit", "load.env", "xpcall.args", "string.rep.sep", "math.log.base", "table.move"]
+# Lua 5.1 functions the runtime dropped, so the bundle shims them; replaces the base's list.
+removed = ["lua5.0"]
 
 # Overrides single flags of the base.
 [syntax]
@@ -152,6 +162,8 @@ unicode-escapes = true
 The libraries a profile can list are `bit`, `bit32`, `table.pack`, `table.move`, `load.env`,
 `xpcall.args`, `string.rep.sep`, `math.log.base`, `utf8`, `string.pack`, `integers`, `warn`
 and `coroutine.close`.
+`removed` takes `lua5.0` (`math.mod`, `string.gfind`), `lua5.1` (what Lua 5.2 removed)
+and `lua5.2` (what Lua 5.3 removed).
 
 Mobun is at an early stage.
 
