@@ -1,0 +1,140 @@
+---
+source: tests/targets.rs
+expression: "bundle_fixture(\"polyfill\", \"lua5.1\")"
+---
+local __mobun_host_require = require
+local __mobun_modules = {}
+local __mobun_loaded = {}
+local __mobun_loading = {}
+local __mobun_included = {}
+local function __mobun_load(key, name)
+  local loaded = __mobun_loaded[key]
+  if loaded ~= nil then
+    return loaded
+  end
+  if __mobun_loading[key] then
+    error("loop or previous error loading module '" .. name .. "'", 3)
+  end
+  __mobun_loading[key] = true
+  local result = __mobun_modules[key](name)
+  __mobun_loading[key] = nil
+  if result == nil then
+    result = true
+  end
+  __mobun_loaded[key] = result
+  return result
+end
+local function __mobun_requirer(keys)
+  return function(name)
+    local key = keys[name] or __mobun_included[name]
+    if key == nil then
+      -- Defined by host_require.lua or no_host_require.lua, which the bundle puts first.
+      -- selene: allow(undefined_variable)
+      return __mobun_host_require(name)
+    end
+    return __mobun_load(key, name)
+  end
+end
+local function __mobun_table_pack(...)
+  local packed = { ... }
+  packed.n = select("#", ...)
+  return packed
+end
+local __mobun_table_unpack = unpack
+local function __mobun_table_move(a1, f, e, t, a2)
+  a2 = a2 or a1
+  if e >= f then
+    if t > e or t <= f or a1 ~= a2 then
+      for i = 0, e - f do
+        a2[t + i] = a1[f + i]
+      end
+    else
+      for i = e - f, 0, -1 do
+        a2[t + i] = a1[f + i]
+      end
+    end
+  end
+  return a2
+end
+-- `load` of Lua 5.2: strings, a mode and an environment.
+local __mobun_load_function, __mobun_loadstring, __mobun_setfenv = load, loadstring, setfenv
+local function __mobun_load(chunk, name, mode, env)
+  local fn, err
+  if type(chunk) == "string" then
+    local kind = string.sub(chunk, 1, 1) == "\027" and "binary" or "text"
+    if mode ~= nil and not string.find(mode, string.sub(kind, 1, 1), 1, true) then
+      return nil, "attempt to load a " .. kind .. " chunk (mode is '" .. mode .. "')"
+    end
+    fn, err = __mobun_loadstring(chunk, name)
+  else
+    fn, err = __mobun_load_function(chunk, name)
+  end
+  if fn ~= nil and env ~= nil then
+    __mobun_setfenv(fn, env)
+  end
+  return fn, err
+end
+-- `xpcall` of Lua 5.2, which passes extra arguments to the function.
+local __mobun_xpcall_handler_only, __mobun_unpack = xpcall, unpack
+local function __mobun_xpcall(f, handler, ...)
+  local n = select("#", ...)
+  if n == 0 then
+    return __mobun_xpcall_handler_only(f, handler)
+  end
+  local args = { ... }
+  return __mobun_xpcall_handler_only(function()
+    return f(__mobun_unpack(args, 1, n))
+  end, handler)
+end
+local __mobun_rep = string.rep
+local function __mobun_string_rep(s, n, sep)
+  if sep == nil or sep == "" or n <= 1 then
+    return __mobun_rep(s, n)
+  end
+  return __mobun_rep(s .. sep, n - 1) .. s
+end
+local __mobun_log, __mobun_log10, __mobun_frexp = math.log, math.log10, math.frexp
+local function __mobun_math_log(x, base)
+  if base == nil then
+    return __mobun_log(x)
+  elseif base == 10 then
+    return __mobun_log10(x)
+  elseif base == 2 then
+    -- Exact for powers of two, as Lua 5.2's log2 is.
+    local mantissa, exponent = __mobun_frexp(x)
+    if mantissa == 0.5 then
+      return exponent - 1
+    end
+  end
+  return __mobun_log(x) / __mobun_log(base)
+end
+local load = __mobun_load
+local xpcall = __mobun_xpcall
+local table = setmetatable({ pack = __mobun_table_pack, unpack = __mobun_table_unpack, move = __mobun_table_move }, { __index = table, __newindex = table })
+local string = setmetatable({ rep = __mobun_string_rep }, { __index = string, __newindex = string })
+local math = setmetatable({ log = __mobun_math_log }, { __index = math, __newindex = math })
+__mobun_modules["main"] = function(...)
+local require = __mobun_requirer({})
+local packed = table.pack(1, nil, 3)
+local a, b, c = table.unpack({ 4, 5, 6 })
+local moved = table.move({ 1, 2, 3 }, 1, 3, 2)
+local chunk = load("return x", "chunk", "t", { x = 7 })
+local binary = load("\27Lua", "chunk", "t")
+local ok, sum = xpcall(function(p, q)
+  return p + q
+end, debug.traceback, 2, 3)
+return table.concat({
+  packed.n,
+  tostring(packed[2]),
+  a + b + c,
+  table.concat(moved, ","),
+  chunk(),
+  tostring(binary),
+  tostring(ok),
+  sum,
+  string.rep("ab", 3, "-"),
+  "[" .. string.rep("x", 0, "-") .. "]",
+  string.format("%g %g %.3f", math.log(8, 2), math.log(100, 10), math.log(27, 3)),
+}, " ")
+end
+return __mobun_modules["main"](...)
