@@ -50,12 +50,11 @@ jobs:
 
   cargo-deny:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
       # Kept in .tool-versions, where updatecli moves it; GITHUB_TOKEN may not edit a workflow.
       - run: cargo install --locked "cargo-deny@$(awk '$1 == "cargo-deny" { print $2 }' .tool-versions)"
       - run: cargo deny check
@@ -89,10 +88,11 @@ jobs:
           token: ${{ github.token }}
           version: ${{ steps.versions.outputs.stylua }}
           args: --check src/runtime
-      - run: cargo install --locked "selene@${SELENE_VERSION}"
-        env:
-          SELENE_VERSION: ${{ steps.versions.outputs.selene }}
-      - run: selene src/runtime
+      - uses: cosmicbuffalo/selene-action@44b8032154338eefd2965e0bff2203347b62a0cf  # v1.0.0
+        with:
+          token: ${{ github.token }}
+          version: ${{ steps.versions.outputs.selene }}
+          args: src/runtime
 
   rumdl:
     runs-on: ubuntu-latest
