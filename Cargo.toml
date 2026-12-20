@@ -12,8 +12,10 @@ clap = { version = "4.6.10", features = ["derive"] }
 full_moon = { version = "3.2", features = ["lua54"] }
 lux-lib = "0.79"
 miette = { version = "7.6.0", features = ["fancy"] }
+serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.21"
 tokio = { version = "1.54.2", features = ["rt-multi-thread"] }
+toml = "1.2.3"
 
 [dev-dependencies]
 insta = "1.49.0"
