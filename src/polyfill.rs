@@ -74,6 +74,11 @@ const POLYFILLS: &[Polyfill] = &[
         slots: &[Slot::Field("math", "log")],
         lua: include_str!("runtime/polyfill/math_log.lua"),
     },
+    Polyfill {
+        library: Library::Utf8,
+        slots: &[Slot::Global("utf8")],
+        lua: include_str!("runtime/polyfill/utf8.lua"),
+    },
 ];
 
 /// Lua that defines the polyfills `target` needs for `references` as locals that shadow globals;

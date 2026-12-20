@@ -10,7 +10,7 @@ const FIXTURES: [(&str, &str); 2] = [
     ("transpile", EXPECTED),
     (
         "polyfill",
-        "3 nil 15 1,1,2,3 7 nil true 5 ab-ab-ab [] 3 2 3.000",
+        "3 nil 15 1,1,2,3 7 nil true 5 ab-ab-ab [] 3 2 3.000 4 10 72,233,8364,128512 7 nil",
     ),
 ];
 
