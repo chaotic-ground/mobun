@@ -31,6 +31,19 @@ and the Luau library functions the modules use (`table.find`, `string.split`, `b
 are defined once at the top of the bundle when the runtime lacks them.
 `--target` then rewrites `//` and the rest for the runtime, as for Lua modules.
 
+Mobun cannot follow a `require` whose name is computed, such as `require(name)`, and warns about it.
+List the modules such calls may load under `include` in a `[mobun]` table of `lux.toml`,
+and Mobun bundles them, with what they require, for any `require` in the bundle to find:
+
+```toml
+[mobun]
+include = ["plugins.*", "fallback"]
+```
+
+A trailing `*` takes every module whose name starts with the rest,
+from the project and its dependencies; a pattern that matches nothing is an error.
+`--include` adds patterns on the command line.
+
 If the project has dependencies, Mobun first installs them through lux-lib, as `lx sync` does.
 `--locked` installs only what `lux.lock` pins and fails if it is out of date.
 `--no-sync` bundles the tree under `.lux/` as it is;
