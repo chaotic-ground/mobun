@@ -16,8 +16,9 @@ on:
 
 permissions: {}
 
+# Not github.workflow: called from Release please, it names the caller, whose group this would deadlock.
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.tag || github.event.pull_request.number || github.ref }}
+  group: binaries-${{ inputs.tag || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
