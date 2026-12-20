@@ -48,7 +48,7 @@ The built-in targets are:
 | `luajit2.1` | LuaJIT 2.1 builds before 2.1.1784535649, such as OpenResty's |
 | `luajit` | The latest LuaJIT 2.1, with bit operators backported from LuaJIT 3.0 |
 | `neovim` | Code that runs on both LuaJIT and Lua 5.1 builds of Neovim |
-| `redis` | Redis scripts (Lua 5.1 with `bit`) |
+| `redis` | Redis scripts (Lua 5.1 with `bit`, no `require`) |
 | `factorio` | Factorio mods (Lua 5.2 with `string.pack`) |
 
 Mobun turns `//` and bitwise operators into helper functions
@@ -59,6 +59,10 @@ into a `break` out of `repeat ... until true`.
 The bitwise helpers agree with Lua 5.3 only on 32-bit values.
 Mobun reports `<close>` (#9) and other uses of `goto` there instead of rewriting them.
 
+The code Mobun adds to a bundle creates no globals, so it runs where the host forbids them.
+On targets without a host `require`, such as `redis`, requiring a module that is not in the bundle
+is an error inside the bundle instead of a call to the host.
+
 For another runtime, pass a TOML profile, such as `--target defold.toml`:
 
 ```toml
@@ -66,6 +70,8 @@ For another runtime, pass a TOML profile, such as `--target defold.toml`:
 base = "luajit2.1"
 # Defaults to the file name.
 name = "defold"
+# Whether a module missing from the bundle goes to the host's `require` (default true).
+host-require = true
 # Replaces the base's list.
 libraries = ["bit", "load.env", "xpcall.args", "string.rep.sep", "math.log.base", "table.move"]
 
