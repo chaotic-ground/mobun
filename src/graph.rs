@@ -12,6 +12,7 @@ use full_moon::{
 
 use crate::{
     Error,
+    polyfill::{Reference, ReferenceCollector},
     project::Project,
     target::Target,
     transpile::{self, Helper},
@@ -62,6 +63,8 @@ pub struct Graph {
     pub duplicates: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
     /// Functions the rewritten modules call in place of operators the target lacks.
     pub helpers: BTreeSet<Helper>,
+    /// Globals the rewritten modules read, so the bundle can polyfill what the target lacks.
+    pub references: BTreeSet<Reference>,
 }
 
 impl Graph {
@@ -78,6 +81,7 @@ impl Graph {
         let mut modules = BTreeMap::new();
         let mut helpers = BTreeSet::new();
         let mut dynamic = Vec::new();
+        let mut references = BTreeSet::new();
         let mut required_by: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut queue = VecDeque::from([(Owner::Project, entry.to_owned(), entry_path.clone())]);
         let mut included = BTreeMap::new();
@@ -104,7 +108,8 @@ impl Graph {
             if modules.contains_key(&key) {
                 continue;
             }
-            let (source, names, lines) = parse_module(&path, target, &mut helpers)?;
+            let (source, names, lines) =
+                parse_module(&path, target, &mut helpers, &mut references)?;
             dynamic.extend(lines.into_iter().map(|line| DynamicRequire {
                 path: path.clone(),
                 line,
@@ -134,6 +139,7 @@ impl Graph {
             modules,
             duplicates: duplicates(project, required_by),
             helpers,
+            references,
         })
     }
 }
@@ -214,6 +220,7 @@ fn parse_module(
     path: &Path,
     target: Option<&Target>,
     helpers: &mut BTreeSet<Helper>,
+    references: &mut BTreeSet<Reference>,
 ) -> Result<(String, Vec<String>, Vec<usize>), Error> {
     let source = strip_shebang(read(path)?);
     let ast = crate::parse(&source).map_err(|errors| Error::Parse {
@@ -233,6 +240,9 @@ fn parse_module(
         });
     }
     helpers.extend(used);
+    let mut globals = ReferenceCollector::default();
+    globals.visit_ast(&ast);
+    references.extend(globals.references);
     Ok((ast.to_string(), collector.requires, collector.dynamic))
 }
 
