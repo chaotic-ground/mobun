@@ -93,12 +93,15 @@ is an error inside the bundle instead of a call to the host.
 
 Mobun also adds the library functions a target lacks, when the code uses them:
 `table.pack`, `table.unpack` and `table.move`,
+`string.pack`, `string.unpack` and `string.packsize`,
 and the Lua 5.2 forms of `load` (with an environment), `xpcall` (with arguments),
 `string.rep` (with a separator) and `math.log` (with a base).
 The polyfills are locals at the top of the bundle and change no global.
 A library a polyfill extends, such as `table`, becomes a local proxy:
 writes go through to the real table, but `pairs(table)` lists only the polyfilled fields.
 Method calls on strings, such as `s:rep(3, ",")`, still reach the host's `string` library.
+The `string.pack` polyfill follows Lua 5.4 on 64-bit Linux, little-endian with 8-byte `j` and `T`,
+but integers past 2^53 lose precision as the host's numbers do.
 
 For another runtime, pass a TOML profile, such as `--target defold.toml`:
 
