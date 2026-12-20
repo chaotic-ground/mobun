@@ -1,5 +1,5 @@
 -- The `utf8` library of Lua 5.4, ported from lutf8lib.c.
--- Copyright (C) 1994-2024 Lua.org, PUC-Rio. Released under the MIT license.
+-- Copyright (C) 1994-2025 Lua.org, PUC-Rio. MIT license: https://www.lua.org/license.html
 -- `charpattern` uses `%z` for the zero byte, because Lua 5.1 patterns cannot hold one.
 local __mobun_utf8
 do
