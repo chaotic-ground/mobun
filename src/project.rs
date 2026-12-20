@@ -6,6 +6,7 @@ use std::{
 
 use lux_lib::{
     lockfile::{LockedPackage, Lockfile},
+    package::Version,
     rockspec::Rockspec,
 };
 
@@ -17,6 +18,7 @@ const SOURCE_DIRS: [&str; 2] = ["src", "lua"];
 /// An installed package, identified as `name@version`.
 pub struct Package {
     pub name: String,
+    pub version: Version,
     /// The package's modules, by Lua module name.
     pub modules: BTreeMap<String, PathBuf>,
     /// The packages this one depends on, as `name@version`.
@@ -90,6 +92,7 @@ impl Project {
                     collect_modules(&root.join("src"), &mut modules)?;
                     entry.insert(Package {
                         name,
+                        version: package.version().clone(),
                         modules,
                         dependencies: dependencies.collect(),
                     });
@@ -135,6 +138,91 @@ fn read_include(toml_path: &Path) -> Result<Vec<String>, Error> {
         .iter()
         .map(|pattern| pattern.as_str().map(str::to_owned).ok_or_else(not_strings))
         .collect()
+}
+
+/// A package version that `--unify` replaced with a newer compatible one.
+pub struct Unified {
+    /// The replaced package, as `name@version`.
+    pub from: String,
+    /// The package that replaced it, as `name@version`.
+    pub to: String,
+    /// Who depended on the replaced package.
+    pub dependents: BTreeSet<String>,
+}
+
+impl Project {
+    /// Replaces each package with the newest installed version Cargo's rules call compatible.
+    /// Versions that are not numeric are left alone.
+    pub fn unify(&mut self) -> Vec<Unified> {
+        let mut newest: BTreeMap<String, String> = BTreeMap::new();
+        for (label, package) in &self.packages {
+            let Some(version) = numeric(&package.version) else {
+                continue;
+            };
+            let newer = self
+                .packages
+                .iter()
+                .filter(|(_, other)| other.name == package.name)
+                .filter_map(|(other_label, other)| {
+                    Some((numeric(&other.version)?, &other.version, other_label))
+                })
+                .filter(|(other, _, _)| compatible(&version, other))
+                .max_by(|a, b| a.1.cmp(b.1));
+            if let Some((_, _, newest_label)) = newer
+                && newest_label != label
+            {
+                newest.insert(label.clone(), newest_label.clone());
+            }
+        }
+        for from in newest.keys() {
+            self.packages.remove(from);
+        }
+        let mut unified = Vec::new();
+        for (from, to) in newest {
+            let mut dependents = BTreeSet::new();
+            if self.dependencies.remove(&from) {
+                self.dependencies.insert(to.clone());
+                dependents.insert("the project".to_owned());
+            }
+            for (label, package) in &mut self.packages {
+                if package.dependencies.remove(&from) {
+                    package.dependencies.insert(to.clone());
+                    dependents.insert(label.clone());
+                }
+            }
+            unified.push(Unified {
+                from,
+                to,
+                dependents,
+            });
+        }
+        unified
+    }
+}
+
+/// The `major.minor.patch` of a numeric `LuaRocks` version, without its revision.
+fn numeric(version: &Version) -> Option<semver::Version> {
+    let Version::SemVer(_) = version else {
+        return None;
+    };
+    let parsed = semver::Version::parse(&version.to_version_string()).ok()?;
+    Some(semver::Version::new(
+        parsed.major,
+        parsed.minor,
+        parsed.patch,
+    ))
+}
+
+/// Whether `newer` can stand in for `version`, as `^version` allows in Cargo.
+fn compatible(version: &semver::Version, newer: &semver::Version) -> bool {
+    semver::Comparator {
+        op: semver::Op::Caret,
+        major: version.major,
+        minor: Some(version.minor),
+        patch: Some(version.patch),
+        pre: semver::Prerelease::EMPTY,
+    }
+    .matches(newer)
 }
 
 /// The install tree Lux keeps for one Lua version under `.lux/`.
@@ -225,6 +313,29 @@ fn module_name(source_dir: &Path, file: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn version(text: &str) -> semver::Version {
+        numeric(&Version::parse(text).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn treats_versions_as_cargo_does() {
+        let compatible = |a, b| compatible(&version(a), &version(b));
+        assert!(compatible("1.0.0-1", "1.2.0-1"));
+        assert!(compatible("1.2.0-1", "1.2.0-3"));
+        assert!(!compatible("1.0.0-1", "2.0.0-1"));
+        assert!(!compatible("1.2.0-1", "1.0.0-1"));
+        assert!(compatible("0.2.0-1", "0.2.5-1"));
+        assert!(!compatible("0.2.0-1", "0.3.0-1"));
+        assert!(!compatible("0.0.1-1", "0.0.2-1"));
+        assert!(compatible("2.1.0.10-1", "2.1.1-1"));
+    }
+
+    #[test]
+    fn leaves_other_versions_alone() {
+        assert!(numeric(&Version::parse("scm-1").unwrap()).is_none());
+        assert!(numeric(&Version::parse("bleeding-1").unwrap()).is_none());
+    }
 
     #[test]
     fn names_modules_like_lua_does() {
