@@ -3,10 +3,11 @@ local class = require("middleclass")
 local inspect = require("inspect")
 local json = require("dkjson")
 local lustache = require("lustache")
--- serpent 0.30 indexes a table with every library value, and Luau's math.nan is not a valid key.
-local serpent = math.nan == nil and require("serpent")
+-- Luau lacks io, which luassert needs, and its math.nan breaks serpent's table of library values.
+local luau = _VERSION == "Luau"
+local serpent = not luau and require("serpent")
 local say = require("say")
-local assert = require("luassert")
+local assert = not luau and require("luassert")
 
 local parser = argparse("smoke", "A smoke test")
 parser:option("--name"):default("world")
@@ -21,8 +22,10 @@ function Greeter:greet()
 end
 
 local data = json.decode('{"list":[1,2,3],"ok":true}')
-assert.are.same({ 1, 2, 3 }, data.list)
-assert.is_true(data.ok)
+if assert then
+  assert.are.same({ 1, 2, 3 }, data.list)
+  assert.is_true(data.ok)
+end
 
 say:set("smoke.greeting", "said %s")
 
