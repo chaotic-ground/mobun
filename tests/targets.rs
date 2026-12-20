@@ -6,7 +6,7 @@ const EXPECTED: &str =
     "3 -4 8 15 6 16 16 255 1 3 b,a,first,body1,loop1,loop2,body3,loop3 10 AB\u{e9}";
 
 /// Fixtures that print the same on every target, and what they print.
-const FIXTURES: [(&str, &str); 4] = [
+const FIXTURES: &[(&str, &str)] = &[
     ("transpile", EXPECTED),
     ("luau", "26 big 8 3 2"),
     (
