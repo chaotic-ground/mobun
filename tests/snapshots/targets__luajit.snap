@@ -27,6 +27,8 @@ local function __mobun_requirer(keys)
   return function(name)
     local key = keys[name]
     if key == nil then
+      -- Defined by host_require.lua or no_host_require.lua, which the bundle puts first.
+      -- selene: allow(undefined_variable)
       return __mobun_host_require(name)
     end
     return __mobun_load(key, name)
