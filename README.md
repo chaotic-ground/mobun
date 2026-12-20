@@ -139,3 +139,7 @@ Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-M
 
 Mobun links [lux-lib](https://github.com/lumen-oss/lux), which is licensed under LGPL-3.0-or-later,
 so a distributed Mobun binary also carries lux-lib under that license.
+
+Some polyfills are ported from the Lua source and keep its MIT notice,
+in [`src/runtime/polyfill/LICENSE-Lua`](src/runtime/polyfill/LICENSE-Lua).
+Bundles that include them carry a one-line copyright notice that links to the license.

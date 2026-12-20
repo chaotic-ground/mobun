@@ -1,5 +1,5 @@
--- string.pack, string.unpack and string.packsize of Lua 5.4, after lstrlib.c (MIT, Lua.org, PUC-Rio).
--- Sizes are those of 64-bit Linux, and integers past 2^53 lose precision as the host's numbers do.
+-- string.pack, string.unpack and string.packsize of Lua 5.4, ported from lstrlib.c.
+-- Copyright (C) 1994-2025 Lua.org, PUC-Rio. MIT license: https://www.lua.org/license.html
 local __mobun_string_pack, __mobun_string_unpack, __mobun_string_packsize
 do
   local byte, char, find, format = string.byte, string.char, string.find, string.format
