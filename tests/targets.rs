@@ -2,13 +2,17 @@ use std::{fs, path::Path, process::Command};
 
 use mobun::{Options, TARGETS, Target};
 
-/// Fixtures that every target runs, and what each returns.
-const FIXTURES: [(&str, &str); 2] = [
-    (
-        "transpile",
-        "3 -4 8 15 6 16 16 255 1 3 b,a,first,body1,loop1,loop2,body3,loop3 10 AB\u{e9}",
-    ),
+const EXPECTED: &str =
+    "3 -4 8 15 6 16 16 255 1 3 b,a,first,body1,loop1,loop2,body3,loop3 10 AB\u{e9}";
+
+/// Fixtures that print the same on every target, and what they print.
+const FIXTURES: [(&str, &str); 3] = [
+    ("transpile", EXPECTED),
     ("luau", "26 big 8 3 2"),
+    (
+        "polyfill",
+        "3 nil 15 1,1,2,3 7 nil true 5 ab-ab-ab [] 3 2 3.000",
+    ),
 ];
 
 fn bundle(name: &str) -> String {
@@ -57,40 +61,48 @@ fn snapshots_each_target() {
 }
 
 #[test]
+fn snapshots_polyfills_for_lua51() {
+    insta::assert_snapshot!("polyfill-lua5.1", bundle_fixture("polyfill", "lua5.1"));
+}
+
+#[test]
 fn runs_the_lua54_target_in_lua54() {
     let lua = mlua::Lua::new();
     let result: String = lua.load(bundle("lua5.4")).call(()).unwrap();
-    assert_eq!(result, FIXTURES[0].1);
+    assert_eq!(result, EXPECTED);
 }
 
 #[test]
 #[ignore = "needs lua5.1, lua5.2, lua5.3, lua5.4 and luajit on PATH"]
 fn runs_on_every_target() {
     let dir = tempfile::tempdir().unwrap();
-    for ((fixture, expected), target) in FIXTURES
-        .into_iter()
-        .flat_map(|fixture| TARGETS.map(|target| (fixture, target)))
-    {
-        let Some(interpreter) = interpreter(target) else {
-            continue;
-        };
-        let path = dir.path().join(format!("{fixture}-{target}.lua"));
-        fs::write(&path, bundle_fixture(fixture, target)).unwrap();
-        let script = format!(
-            "local write, run = io.write, dofile\n{}write((run({:?})))",
-            if target == "redis" { REDIS_SANDBOX } else { "" },
-            path.display().to_string()
-        );
-        let output = Command::new(interpreter)
-            .args(["-e", &script])
-            .output()
-            .unwrap_or_else(|error| panic!("cannot run {interpreter}: {error}"));
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(output.status.success(), "{fixture} on {target}: {stderr}");
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            expected,
-            "{fixture} on {target}"
-        );
+    for (fixture, expected) in FIXTURES {
+        for target in TARGETS {
+            run_on(dir.path(), fixture, target, expected);
+        }
     }
+}
+
+fn run_on(dir: &Path, fixture: &str, target: &str, expected: &str) {
+    let Some(interpreter) = interpreter(target) else {
+        return;
+    };
+    let path = dir.join(format!("{fixture}-{target}.lua"));
+    fs::write(&path, bundle_fixture(fixture, target)).unwrap();
+    let script = format!(
+        "local write, run = io.write, dofile\n{}write((run({:?})))",
+        if target == "redis" { REDIS_SANDBOX } else { "" },
+        path.display().to_string()
+    );
+    let output = Command::new(interpreter)
+        .args(["-e", &script])
+        .output()
+        .unwrap_or_else(|error| panic!("cannot run {interpreter}: {error}"));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{fixture} on {target}: {stderr}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        expected,
+        "{fixture} on {target}"
+    );
 }
