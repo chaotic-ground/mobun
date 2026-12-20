@@ -8,8 +8,19 @@ local function __mobun_load(chunk, name, mode, env)
       return nil, "attempt to load a " .. kind .. " chunk (mode is '" .. mode .. "')"
     end
     fn, err = __mobun_loadstring(chunk, name)
-  else
+  elseif __mobun_load_function ~= nil then
     fn, err = __mobun_load_function(chunk, name)
+  else
+    -- Luau has no `load`, so join the pieces for `loadstring`.
+    local pieces = {}
+    while true do
+      local piece = chunk()
+      if piece == nil or piece == "" then
+        break
+      end
+      pieces[#pieces + 1] = piece
+    end
+    fn, err = __mobun_loadstring(table.concat(pieces), name)
   end
   if fn ~= nil and env ~= nil then
     __mobun_setfenv(fn, env)

@@ -26,6 +26,13 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends lua5.1 lua5.2 lua5.3 lua5.4 luajit
+      # Kept in .tool-versions, where updatecli moves it; GITHUB_TOKEN may not edit a workflow.
+      - run: |
+          LUAU="$(awk '$1 == "luau" { print $2 }' .tool-versions)"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/luau.zip" \
+            "https://github.com/luau-lang/luau/releases/download/$LUAU/luau-ubuntu.zip"
+          unzip -q "$RUNNER_TEMP/luau.zip" luau -d "$RUNNER_TEMP/luau"
+          echo "$RUNNER_TEMP/luau" >> "$GITHUB_PATH"
       - run: cargo test --locked --test targets -- --ignored
 
   msrv:
