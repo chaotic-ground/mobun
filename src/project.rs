@@ -116,8 +116,7 @@ pub struct Unified {
 }
 
 impl Project {
-    /// Replaces each package with the newest installed version it is compatible with,
-    /// by Cargo's rules: same major version, same minor for `0.x`, same patch for `0.0.x`.
+    /// Replaces each package with the newest installed version Cargo's rules call compatible.
     /// Versions that are not numeric are left alone.
     pub fn unify(&mut self) -> Vec<Unified> {
         let mut newest: BTreeMap<String, String> = BTreeMap::new();
