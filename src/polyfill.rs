@@ -75,6 +75,15 @@ const POLYFILLS: &[Polyfill] = &[
         lua: include_str!("runtime/polyfill/math_log.lua"),
     },
     Polyfill {
+        library: Library::StringPack,
+        slots: &[
+            Slot::Field("string", "pack"),
+            Slot::Field("string", "unpack"),
+            Slot::Field("string", "packsize"),
+        ],
+        lua: include_str!("runtime/polyfill/string_pack.lua"),
+    },
+    Polyfill {
         library: Library::Integers,
         slots: &[
             Slot::Field("math", "type"),
@@ -235,5 +244,16 @@ mod tests {
         assert!(!out.contains("__mobun_table_move"));
         assert!(!out.contains("__mobun_load"));
         assert_eq!(definitions(&found, &Target::builtin("lua5.4").unwrap()), "");
+    }
+
+    #[test]
+    fn polyfills_string_pack_where_the_target_lacks_it() {
+        let found = references("return string.unpack('i4', s)");
+        let out = definitions(&found, &Target::builtin("lua5.2").unwrap());
+        assert!(out.contains("unpack = __mobun_string_unpack"));
+        assert_eq!(
+            definitions(&found, &Target::builtin("factorio").unwrap()),
+            ""
+        );
     }
 }

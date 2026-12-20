@@ -1,0 +1,3 @@
+package = "string_pack"
+version = "0.1.0"
+lua = ">=5.1"
