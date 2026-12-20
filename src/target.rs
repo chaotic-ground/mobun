@@ -109,7 +109,7 @@ pub struct Target {
 }
 
 /// The names of the built-in targets.
-pub const TARGETS: [&str; 10] = [
+pub const TARGETS: [&str; 11] = [
     "lua5.1",
     "lua5.2",
     "lua5.3",
@@ -120,6 +120,7 @@ pub const TARGETS: [&str; 10] = [
     "neovim",
     "redis",
     "factorio",
+    "luau",
 ];
 
 impl Target {
@@ -180,6 +181,18 @@ impl Target {
                 target.libraries.insert(StringPack);
                 target
             }
+            // Luau is Lua 5.1 with `//`, the newer escapes and most later libraries,
+            // but no `goto`, attributes, bit operators, integers, `load` or `warn`.
+            "luau" => Self::new(
+                name,
+                Syntax {
+                    floor_division: true,
+                    hex_escapes: true,
+                    unicode_escapes: true,
+                    ..Syntax::default()
+                },
+                &LUAU_LIBRARIES,
+            ),
             _ => return None,
         };
         Some(target)
@@ -304,6 +317,17 @@ const LUAJIT21_LIBRARIES: [Library; 6] = [
     Library::TableMove,
 ];
 
+const LUAU_LIBRARIES: [Library; 8] = [
+    Library::Bit32,
+    Library::TablePack,
+    Library::TableMove,
+    Library::XpcallArgs,
+    Library::MathLogBase,
+    Library::Utf8,
+    Library::StringPack,
+    Library::CoroutineClose,
+];
+
 fn unknown_target(name: &str) -> String {
     format!(
         "unknown target '{name}'; known targets: {}",
@@ -393,6 +417,7 @@ mod tests {
         assert_eq!(bitwise("lua5.1"), Bitwise::None);
         assert_eq!(bitwise("lua5.2"), Bitwise::Bit32);
         assert_eq!(bitwise("factorio"), Bitwise::Bit32);
+        assert_eq!(bitwise("luau"), Bitwise::Bit32);
         assert_eq!(bitwise("luajit2.1"), Bitwise::Bit);
         assert_eq!(bitwise("redis"), Bitwise::Bit);
         assert_eq!(bitwise("luajit"), Bitwise::Operators);

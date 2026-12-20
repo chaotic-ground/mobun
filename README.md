@@ -72,6 +72,7 @@ The built-in targets are:
 | `neovim` | Code that runs on both LuaJIT and Lua 5.1 builds of Neovim |
 | `redis` | Redis scripts (Lua 5.1 with `bit`, no `require`) |
 | `factorio` | Factorio mods (Lua 5.2 with `string.pack`) |
+| `luau` | [Luau](https://luau.org), as in Roblox and Lune (Lua 5.1 with `//`, `bit32` and most later libraries) |
 
 Mobun turns `//` and bitwise operators into helper functions
 (through `bit32`, LuaJIT's `bit`, or plain Lua when the target has neither),
@@ -95,6 +96,11 @@ Targets before Lua 5.3 have no integer subtype, so the rewritten operators diffe
 The bitwise helpers agree with Lua 5.3 only on integers that fit in 32 bits
 (and, through `bit`, only when read as signed),
 and only on shift counts below 32.
+
+On `luau`, the bitwise operators go through `bit32`, and `load` goes through `loadstring`,
+which Roblox turns off unless a game enables it.
+A `require` of a module that is not in the bundle still reaches the host's `require`,
+which takes a string path in Lune but an instance in Roblox.
 
 The code Mobun adds to a bundle creates no globals, so it runs where the host forbids them.
 On targets without a host `require`, such as `redis`, requiring a module that is not in the bundle

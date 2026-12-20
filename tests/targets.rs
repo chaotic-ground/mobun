@@ -50,7 +50,7 @@ setmetatable(_G, {
 })
 ";
 
-/// The interpreter that runs a target in CI, as packaged by Ubuntu.
+/// The interpreter that runs a target in CI, as packaged by Ubuntu or released by Luau.
 /// Its LuaJIT predates the bit operators of the `luajit` target.
 fn interpreter(target: &str) -> Option<&'static str> {
     match target {
@@ -58,6 +58,7 @@ fn interpreter(target: &str) -> Option<&'static str> {
         "lua5.2" | "factorio" => Some("lua5.2"),
         "lua5.3" => Some("lua5.3"),
         "lua5.4" => Some("lua5.4"),
+        "luau" => Some("luau"),
         "luajit" => None,
         _ => Some("luajit"),
     }
@@ -83,7 +84,7 @@ fn runs_the_lua54_target_in_lua54() {
 }
 
 #[test]
-#[ignore = "needs lua5.1, lua5.2, lua5.3, lua5.4 and luajit on PATH"]
+#[ignore = "needs lua5.1, lua5.2, lua5.3, lua5.4, luajit and luau on PATH"]
 fn runs_on_every_target() {
     let dir = tempfile::tempdir().unwrap();
     for (fixture, expected) in FIXTURES {
@@ -97,26 +98,35 @@ fn run_on(dir: &Path, fixture: &str, target: &str, expected: &str) {
     let Some(interpreter) = interpreter(target) else {
         return;
     };
-    // Lua 5.1 code that creates globals cannot run in the Redis sandbox.
-    if fixture == "shims" && target == "redis" {
+    // Lua 5.1 code that creates globals cannot run in the Redis sandbox,
+    // and Luau has neither `module` nor the debug functions its shim needs.
+    if fixture == "shims" && (target == "redis" || target == "luau") {
         return;
     }
-    let path = dir.join(format!("{fixture}-{target}.lua"));
-    fs::write(&path, bundle_fixture(fixture, target)).unwrap();
-    let script = format!(
-        "local write, run = io.write, dofile\n{}write((run({:?})))",
-        if target == "redis" { REDIS_SANDBOX } else { "" },
-        path.display().to_string()
-    );
-    let output = Command::new(interpreter)
-        .args(["-e", &script])
-        .output()
-        .unwrap_or_else(|error| panic!("cannot run {interpreter}: {error}"));
+    let bundle = bundle_fixture(fixture, target);
+    let output = if target == "luau" {
+        // The luau CLI runs only files, and has neither `dofile` nor `io`.
+        let path = dir.join(format!("{fixture}.luau"));
+        fs::write(&path, format!("print((function(...)\n{bundle}\nend)())\n")).unwrap();
+        Command::new(interpreter).arg(&path).output()
+    } else {
+        let path = dir.join(format!("{fixture}-{target}.lua"));
+        fs::write(&path, bundle).unwrap();
+        let script = format!(
+            "local write, run = io.write, dofile\n{}write((run({:?})))",
+            if target == "redis" { REDIS_SANDBOX } else { "" },
+            path.display().to_string()
+        );
+        Command::new(interpreter).args(["-e", &script]).output()
+    }
+    .unwrap_or_else(|error| panic!("cannot run {interpreter}: {error}"));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{fixture} on {target}: {stderr}");
-    assert_eq!(
-        String::from_utf8_lossy(&output.stdout),
-        expected,
-        "{fixture} on {target}"
-    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = if target == "luau" {
+        stdout.strip_suffix('\n').unwrap_or(&stdout)
+    } else {
+        &stdout
+    };
+    assert_eq!(stdout, expected, "{fixture} on {target}");
 }

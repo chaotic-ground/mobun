@@ -1,0 +1,160 @@
+---
+source: tests/targets.rs
+expression: bundle(target)
+---
+local __mobun_host_require = require
+-- Luau has require but no package library.
+local __mobun_package_loaded = package and package.loaded or {}
+local __mobun_modules = {}
+local __mobun_loaded = {}
+local __mobun_loading = {}
+local __mobun_included = {}
+local function __mobun_load(key, name)
+  local loaded = __mobun_loaded[key]
+  if loaded ~= nil then
+    return loaded
+  end
+  if __mobun_loading[key] then
+    error("loop or previous error loading module '" .. name .. "'", 3)
+  end
+  __mobun_loading[key] = true
+  local result = __mobun_modules[key](name)
+  __mobun_loading[key] = nil
+  -- Like require, take what a module stored in package.loaded, as Lua 5.1's module does.
+  if result == nil then
+    -- Defined next to __mobun_host_require.
+    -- selene: allow(undefined_variable)
+    result = __mobun_package_loaded[name]
+  end
+  if result == nil then
+    result = true
+  end
+  __mobun_loaded[key] = result
+  return result
+end
+local function __mobun_requirer(keys)
+  return function(name)
+    local key = keys[name] or __mobun_included[name]
+    if key == nil then
+      -- Defined by host_require.lua or no_host_require.lua, which the bundle puts first.
+      -- selene: allow(undefined_variable)
+      return __mobun_host_require(name)
+    end
+    return __mobun_load(key, name)
+  end
+end
+-- Runs code under pcall and closes a <close> variable afterwards, for Lua before 5.4.
+local __mobun_getmetatable = debug and debug.getmetatable or getmetatable
+local __mobun_unpack = rawget(table, "unpack") or unpack
+local __mobun_done = {}
+
+local function __mobun_closer(value)
+  local metatable = __mobun_getmetatable(value)
+  return type(metatable) == "table" and rawget(metatable, "__close") or nil
+end
+
+local function __mobun_closable(value, name)
+  if value and not __mobun_closer(value) then
+    error("variable '" .. name .. "' got a non-closable value", 2)
+  end
+end
+
+local function __mobun_close(value, ok, ...)
+  if value then
+    local close = __mobun_closer(value)
+    if close == nil then
+      error("variable got a non-closable value", 0)
+    end
+    if ok then
+      close(value, nil)
+    else
+      close(value, (...))
+    end
+  end
+  if not ok then
+    error((...), 0)
+  end
+  return ...
+end
+
+local function __mobun_pack(...)
+  local packed = { ... }
+  packed.n = select("#", ...)
+  return packed
+end
+local __mobun_band = bit32.band
+local __mobun_bor = bit32.bor
+local __mobun_bxor = bit32.bxor
+local __mobun_bnot = bit32.bnot
+local __mobun_lshift = bit32.lshift
+local __mobun_rshift = bit32.rshift
+__mobun_modules["main"] = function(...)
+local require = __mobun_requirer({})
+local unit = 10
+local values = {
+  7 // 2,
+  -7 // 2,
+  __mobun_band(12, 10),
+  __mobun_bor(12, 3),
+  __mobun_bxor(12, 10),
+  __mobun_lshift(1, 4),
+  __mobun_rshift(256, 4),
+  __mobun_band(__mobun_bnot(0), 255),
+}
+local closed = {}
+local function open(name)
+  return setmetatable({}, {
+    __close = function()
+      closed[#closed + 1] = name
+    end,
+  })
+end
+local function first()
+  local a = open("a")
+  __mobun_closable(a, "a")
+  local __mobun_r = __mobun_pack(__mobun_close(a, pcall(function()
+  local b = open("b")
+  __mobun_closable(b, "b")
+  local __mobun_r = __mobun_pack(__mobun_close(b, pcall(function()
+  return "first"
+  end)))
+  if __mobun_r[1] ~= __mobun_done then
+    return __mobun_unpack(__mobun_r, 1, __mobun_r.n)
+  end
+  return __mobun_done
+  end)))
+  if __mobun_r[1] ~= __mobun_done then
+    return __mobun_unpack(__mobun_r, 1, __mobun_r.n)
+  end
+end
+local returned = first()
+closed[#closed + 1] = returned
+for i = 1, 3 do
+  local _ = open("loop" .. i)
+  __mobun_closable(_, "_")
+  __mobun_close(_, pcall(function()
+  repeat if i == 2 then
+    break
+  end
+  closed[#closed + 1] = "body" .. i
+  until true
+  end))
+end
+local out = {}
+for i = 1, #values do
+  out[i] = string.format("%d", values[i])
+end
+for i = 1, 6 do
+  local __mobun_break = false repeat if i % 2 == 0 then
+    break
+  end
+  if i > 4 then
+    __mobun_break = true break
+  end
+  out[#out + 1] = i
+  until true if __mobun_break then break end
+end
+return table.concat(out, " ") .. " " .. table.concat(closed, ",") .. " " .. unit .. " \x41\z
+  B\u{e9}"
+end
+return __mobun_modules["main"](...)
