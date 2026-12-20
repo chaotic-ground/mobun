@@ -1,0 +1,43 @@
+---
+name: "build(deps): bump luau"
+pipelineid: luau
+
+scms:
+  default:
+    kind: github
+    spec:
+      owner: chaotic-ground
+      repository: mobun
+      branch: main
+      user: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+
+actions:
+  default:
+    kind: github/pullrequest
+    scmid: default
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  release:
+    name: Latest luau release
+    kind: githubrelease
+    spec:
+      owner: luau-lang
+      repository: luau
+      # Luau tags releases 0.NNN, which is not semver, so take GitHub's latest release.
+      versionfilter:
+        kind: latest
+
+targets:
+  tool-versions:
+    name: 'build(deps): bump luau to {{ source "release" }}'
+    kind: file
+    scmid: default
+    sourceid: release
+    spec:
+      file: .tool-versions
+      matchpattern: '(?m)^luau .*$'
+      replacepattern: 'luau {{ source "release" }}'
