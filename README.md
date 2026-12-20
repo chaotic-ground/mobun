@@ -94,11 +94,19 @@ is an error inside the bundle instead of a call to the host.
 Mobun also adds the library functions a target lacks, when the code uses them:
 `table.pack`, `table.unpack` and `table.move`,
 and the Lua 5.2 forms of `load` (with an environment), `xpcall` (with arguments),
-`string.rep` (with a separator) and `math.log` (with a base).
+`string.rep` (with a separator) and `math.log` (with a base),
+the Lua 5.3 integer functions, `warn` and `coroutine.close`.
 The polyfills are locals at the top of the bundle and change no global.
 A library a polyfill extends, such as `table`, becomes a local proxy:
 writes go through to the real table, but `pairs(table)` lists only the polyfilled fields.
 Method calls on strings, such as `s:rep(3, ",")`, still reach the host's `string` library.
+Some polyfills can only approximate:
+
+- Without an integer subtype, `math.type` calls any whole number in ±2^53 an integer, so `math.type(1.0)` is `"integer"`;
+  `math.maxinteger` and `math.mininteger` are 2^53 - 1 and -2^53, the range where floats are exact.
+- `warn` starts off, as in the standalone `lua`, and writes to `io.stderr` only where the host has `io`.
+- `coroutine.close` returns `true` for a suspended or dead coroutine but cannot stop it,
+  and cannot report the error a dead coroutine died with.
 
 For another runtime, pass a TOML profile, such as `--target defold.toml`:
 
