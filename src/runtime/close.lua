@@ -2,6 +2,8 @@
 local __mobun_getmetatable = debug and debug.getmetatable or getmetatable
 local __mobun_unpack = rawget(table, "unpack") or unpack
 local __mobun_done = {}
+local __mobun_break = {}
+local __mobun_goto = {}
 
 local function __mobun_closer(value)
   local metatable = __mobun_getmetatable(value)
