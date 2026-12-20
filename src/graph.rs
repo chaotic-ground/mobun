@@ -216,7 +216,7 @@ fn parse_module(
     helpers: &mut BTreeSet<Helper>,
 ) -> Result<(String, Vec<String>, Vec<usize>), Error> {
     let source = strip_shebang(read(path)?);
-    let ast = full_moon::parse(&source).map_err(|errors| Error::Parse {
+    let ast = crate::parse(&source).map_err(|errors| Error::Parse {
         path: path.to_path_buf(),
         messages: errors.iter().map(ToString::to_string).collect(),
     })?;
@@ -314,7 +314,7 @@ mod tests {
 
     fn collect(source: &str) -> RequireCollector {
         let mut collector = RequireCollector::default();
-        collector.visit_ast(&full_moon::parse(source).unwrap());
+        collector.visit_ast(&crate::parse(source).unwrap());
         collector
     }
 

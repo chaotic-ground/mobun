@@ -2,7 +2,7 @@ use std::{fs, path::Path, process::Command};
 
 use mobun::{Options, TARGETS, Target};
 
-const EXPECTED: &str = "3 -4 8 15 6 16 16 255 10 AB\u{e9}";
+const EXPECTED: &str = "3 -4 8 15 6 16 16 255 1 3 10 AB\u{e9}";
 
 fn bundle(name: &str) -> String {
     let target = Target::builtin(name).unwrap();
@@ -14,6 +14,14 @@ fn bundle(name: &str) -> String {
     };
     mobun::bundle(&project, &options).unwrap().code
 }
+
+/// What Redis forbids a script: `require`, creating globals and reading unset ones.
+const REDIS_SANDBOX: &str = "require = nil
+setmetatable(_G, {
+  __newindex = function(_, name) error('created global ' .. name) end,
+  __index = function(_, name) error('read unset global ' .. name) end,
+})
+";
 
 /// The interpreter that runs a target in CI, as packaged by Ubuntu.
 /// Its LuaJIT predates the bit operators of the `luajit` target.
@@ -52,7 +60,11 @@ fn runs_on_every_target() {
         };
         let path = dir.path().join(format!("{target}.lua"));
         fs::write(&path, bundle(target)).unwrap();
-        let script = format!("io.write((dofile({:?})))", path.display().to_string());
+        let script = format!(
+            "local write, run = io.write, dofile\n{}write((run({:?})))",
+            if target == "redis" { REDIS_SANDBOX } else { "" },
+            path.display().to_string()
+        );
         let output = Command::new(interpreter)
             .args(["-e", &script])
             .output()

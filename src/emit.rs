@@ -7,7 +7,12 @@ use crate::{graph::Graph, target::Target, transpile};
 const RUNTIME: &str = include_str!("runtime/loader.lua");
 
 pub fn emit(graph: &Graph, target: Option<&Target>) -> String {
-    let mut out = String::from(RUNTIME);
+    let mut out = String::from(if target.is_none_or(|target| target.host_require) {
+        include_str!("runtime/host_require.lua")
+    } else {
+        include_str!("runtime/no_host_require.lua")
+    });
+    out.push_str(RUNTIME);
     if let Some(target) = target {
         out.push_str(&transpile::helper_definitions(&graph.helpers, target));
     }
