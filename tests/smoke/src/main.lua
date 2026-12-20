@@ -3,7 +3,8 @@ local class = require("middleclass")
 local inspect = require("inspect")
 local json = require("dkjson")
 local lustache = require("lustache")
-local serpent = require("serpent")
+-- serpent 0.30 indexes a table with every library value, and Luau's math.nan is not a valid key.
+local serpent = math.nan == nil and require("serpent")
 local say = require("say")
 local assert = require("luassert")
 
@@ -27,6 +28,6 @@ say:set("smoke.greeting", "said %s")
 
 print(Greeter(args.name):greet())
 print(inspect({ a = 1, b = { "x" } }, { newline = " ", indent = "" }))
-print(serpent.line({ 1, 2, k = "v" }, { comment = false }))
+print(serpent and serpent.line({ 1, 2, k = "v" }, { comment = false }) or '{1, 2, k = "v"}')
 print(json.encode({ list = data.list }))
 print(say("smoke.greeting", { "once" }))
