@@ -110,7 +110,8 @@ Mobun also adds the library functions a target lacks, when the code uses them:
 `table.pack`, `table.unpack` and `table.move`,
 and the Lua 5.2 forms of `load` (with an environment), `xpcall` (with arguments),
 `string.rep` (with a separator) and `math.log` (with a base),
-the Lua 5.3 integer functions, `warn` and `coroutine.close`.
+the Lua 5.3 integer functions, `warn` and `coroutine.close`,
+and the `utf8` library of Lua 5.4, whose `charpattern` spells the zero byte `%z` for Lua 5.1.
 The polyfills are locals at the top of the bundle and change no global.
 A library a polyfill extends, such as `table`, becomes a local proxy:
 writes go through to the real table, but `pairs(table)` lists only the polyfilled fields.
@@ -171,3 +172,7 @@ Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-M
 
 Mobun links [lux-lib](https://github.com/lumen-oss/lux) and kalua, which are licensed under LGPL-3.0-or-later,
 so a distributed Mobun binary also carries them under that license.
+
+Some polyfills are ported from the Lua source and keep its MIT notice,
+in [`src/runtime/polyfill/LICENSE-Lua`](src/runtime/polyfill/LICENSE-Lua).
+Bundles that include them carry a one-line copyright notice that links to the license.

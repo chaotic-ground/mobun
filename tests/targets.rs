@@ -7,12 +7,12 @@ const EXPECTED: &str =
 
 /// Fixtures that print the same on every target, and what they print.
 /// `shims` needs the debug library, which mlua leaves out, so it runs only on real interpreters.
-const FIXTURES: [(&str, &str); 5] = [
+const FIXTURES: &[(&str, &str)] = &[
     ("transpile", EXPECTED),
     ("luau", "26 big 8 3 2"),
     (
         "polyfill",
-        "3 nil 15 1,1,2,3 7 nil true 5 ab-ab-ab [] 3 2 3.000",
+        "3 nil 15 1,1,2,3 7 nil true 5 ab-ab-ab [] 3 2 3.000 4 10 72,233,8364,128512 7 nil",
     ),
     (
         "polyfill54",
