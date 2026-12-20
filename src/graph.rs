@@ -1,7 +1,7 @@
 use std::{
     collections::{BTreeMap, VecDeque},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use full_moon::{
@@ -28,19 +28,18 @@ impl Graph {
         if !project.modules.contains_key(entry) {
             return Err(Error::EntryNotFound(entry.to_owned()));
         }
+        let mut sources = SourceIndex::new(project);
         let mut modules = BTreeMap::new();
         let mut queue = VecDeque::from([entry.to_owned()]);
         while let Some(name) = queue.pop_front() {
             if modules.contains_key(&name) {
                 continue;
             }
-            let path = &project.modules[&name];
-            let (source, requires) = read_module(path)?;
-            queue.extend(
-                requires
-                    .into_iter()
-                    .filter(|required| project.modules.contains_key(required)),
-            );
+            let Some(source) = sources.source(&name)? else {
+                continue;
+            };
+            let (source, requires) = parse_module(source)?;
+            queue.extend(requires);
             modules.insert(name, Module { source });
         }
         Ok(Self {
@@ -50,13 +49,52 @@ impl Graph {
     }
 }
 
-fn read_module(path: &Path) -> Result<(String, Vec<String>), Error> {
-    let source = fs::read_to_string(path).map_err(|source| Error::Read {
+/// Finds the source of a module in the project or its installed packages.
+struct SourceIndex<'a> {
+    project: &'a Project,
+}
+
+impl<'a> SourceIndex<'a> {
+    fn new(project: &'a Project) -> Self {
+        Self { project }
+    }
+
+    /// The module's path and text, or `None` if the host has to provide it.
+    fn source(&mut self, module: &str) -> Result<Option<(PathBuf, String)>, Error> {
+        if let Some(path) = self.project.modules.get(module) {
+            return Ok(Some((path.clone(), read(path)?)));
+        }
+        let Some(candidates) = self.project.packages.get(module) else {
+            return Ok(None);
+        };
+        let mut found: Option<(PathBuf, String)> = None;
+        for candidate in candidates {
+            let text = read(&candidate.path)?;
+            match &found {
+                None => found = Some((candidate.path.clone(), text)),
+                Some((_, first)) if *first == text => {}
+                Some(_) => {
+                    return Err(Error::ConflictingModule {
+                        module: module.to_owned(),
+                        owners: candidates.iter().map(|c| c.package.clone()).collect(),
+                    });
+                }
+            }
+        }
+        Ok(found)
+    }
+}
+
+fn read(path: &Path) -> Result<String, Error> {
+    fs::read_to_string(path).map_err(|source| Error::Read {
         path: path.to_path_buf(),
         source,
-    })?;
+    })
+}
+
+fn parse_module((path, source): (PathBuf, String)) -> Result<(String, Vec<String>), Error> {
     let ast = full_moon::parse(&source).map_err(|errors| Error::Parse {
-        path: path.to_path_buf(),
+        path,
         messages: errors.iter().map(ToString::to_string).collect(),
     })?;
     let mut collector = RequireCollector::default();

@@ -1,0 +1,58 @@
+---
+source: tests/bundle.rs
+expression: bundle
+---
+local __mobun_modules = {}
+local __mobun_loaded = {}
+local __mobun_loading = {}
+local __mobun_host_require = require
+local function __mobun_require(name)
+  local loaded = __mobun_loaded[name]
+  if loaded ~= nil then
+    return loaded
+  end
+  local module = __mobun_modules[name]
+  if module == nil then
+    return __mobun_host_require(name)
+  end
+  if __mobun_loading[name] then
+    error("loop or previous error loading module '" .. name .. "'", 2)
+  end
+  __mobun_loading[name] = true
+  local result = module(name)
+  __mobun_loading[name] = nil
+  if result == nil then
+    result = true
+  end
+  __mobun_loaded[name] = result
+  return result
+end
+__mobun_modules["greeting"] = function(...)
+local require = __mobun_require
+local strutil = require("strutil")
+return function(name)
+  return "hello, " .. strutil.upper(name)
+end
+end
+__mobun_modules["main"] = function(...)
+local require = __mobun_require
+local greeting = require("greeting")
+local shouty = require("shouty")
+return shouty(greeting("lua")), require("string") == string
+end
+__mobun_modules["shouty"] = function(...)
+local require = __mobun_require
+local strutil = require("strutil")
+return function(text)
+  return strutil.upper(text) .. "!"
+end
+end
+__mobun_modules["strutil"] = function(...)
+local require = __mobun_require
+local M = {}
+function M.upper(text)
+  return string.upper(text)
+end
+return M
+end
+return __mobun_modules["main"](...)
