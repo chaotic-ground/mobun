@@ -34,7 +34,7 @@ Mobun cannot bundle packages with native libraries.
 
 `--target` rewrites the bundle for an older runtime:
 `lua5.1`, `lua5.2`, `lua5.3`, `lua5.4`, `luajit2.0` or `luajit2.1`.
-It drops `<const>`.
+It drops `<const>` and rewrites `\x`, `\z` and `\u{}` string escapes.
 Mobun reports `<close>` (#9) and `goto` on Lua 5.1 (#10) instead of rewriting them.
 
 Mobun is at an early stage.

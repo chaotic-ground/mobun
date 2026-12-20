@@ -1,2 +1,3 @@
 local unit <const> = 10
-return "" .. unit
+return unit .. " \x41\z
+  B\u{e9}"
