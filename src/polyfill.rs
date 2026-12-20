@@ -75,6 +75,27 @@ const POLYFILLS: &[Polyfill] = &[
         lua: include_str!("runtime/polyfill/math_log.lua"),
     },
     Polyfill {
+        library: Library::Integers,
+        slots: &[
+            Slot::Field("math", "type"),
+            Slot::Field("math", "tointeger"),
+            Slot::Field("math", "ult"),
+            Slot::Field("math", "maxinteger"),
+            Slot::Field("math", "mininteger"),
+        ],
+        lua: include_str!("runtime/polyfill/integers.lua"),
+    },
+    Polyfill {
+        library: Library::Warn,
+        slots: &[Slot::Global("warn")],
+        lua: include_str!("runtime/polyfill/warn.lua"),
+    },
+    Polyfill {
+        library: Library::CoroutineClose,
+        slots: &[Slot::Field("coroutine", "close")],
+        lua: include_str!("runtime/polyfill/coroutine_close.lua"),
+    },
+    Polyfill {
         library: Library::Utf8,
         slots: &[Slot::Global("utf8")],
         lua: include_str!("runtime/polyfill/utf8.lua"),
