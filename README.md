@@ -69,8 +69,23 @@ Mobun turns `//` and bitwise operators into helper functions
 drops `<const>`, and rewrites `\x`, `\z` and `\u{}` string escapes.
 Where the target lacks `goto`, it turns a `goto` to a label that ends a loop body, as in `goto continue`,
 into a `break` out of `repeat ... until true`.
-The bitwise helpers agree with Lua 5.3 only on 32-bit values.
 Mobun reports `<close>` (#9) and other uses of `goto` there instead of rewriting them.
+
+Targets before Lua 5.3 have no integer subtype, so the rewritten operators differ in edge cases:
+
+| Expression | Lua 5.3+ | Lua 5.1 and 5.2 | LuaJIT (`bit`) |
+| --- | --- | --- | --- |
+| `7.0 // 2` | `3.0` | `3` | `3` |
+| `7 // 0` | error | `inf` | `inf` |
+| `~0` | `-1` | `4294967295` | `-1` |
+| `-1 >> 1` | `9223372036854775807` | `2147483647` | `2147483647` |
+| `1 << 32` | `4294967296` | `0` | `1` |
+| `2^40 \| 0` | `1099511627776` | `0` | `0` |
+| `5.5 & 1` | error | `0` | `0` |
+
+The bitwise helpers agree with Lua 5.3 only on integers that fit in 32 bits
+(and, through `bit`, only when read as signed),
+and only on shift counts below 32.
 
 The code Mobun adds to a bundle creates no globals, so it runs where the host forbids them.
 On targets without a host `require`, such as `redis`, requiring a module that is not in the bundle
