@@ -5,6 +5,7 @@ expression: bundle(target)
 local __mobun_modules = {}
 local __mobun_loaded = {}
 local __mobun_loading = {}
+local __mobun_included = {}
 local __mobun_host_require = require
 local function __mobun_load(key, name)
   local loaded = __mobun_loaded[key]
@@ -25,7 +26,7 @@ local function __mobun_load(key, name)
 end
 local function __mobun_requirer(keys)
   return function(name)
-    local key = keys[name]
+    local key = keys[name] or __mobun_included[name]
     if key == nil then
       return __mobun_host_require(name)
     end

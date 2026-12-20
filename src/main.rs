@@ -20,6 +20,10 @@ enum Command {
         /// The module to start from.
         #[arg(long, default_value = "main")]
         entry: String,
+        /// Also bundle this module, for `require` calls with computed names; a trailing `*`
+        /// takes every module under a prefix. Adds to `include` in lux.toml.
+        #[arg(long, value_name = "MODULE")]
+        include: Vec<String>,
         /// The Lua version of the install tree, if the project has several.
         #[arg(long)]
         lua_version: Option<String>,
@@ -46,6 +50,7 @@ fn main() -> Result<()> {
         Command::Build {
             project,
             entry,
+            include,
             lua_version,
             strict,
             target,
@@ -55,6 +60,7 @@ fn main() -> Result<()> {
         } => {
             let options = mobun::Options {
                 entry,
+                include,
                 lua_version,
                 strict,
                 target,

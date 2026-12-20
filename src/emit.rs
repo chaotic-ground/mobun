@@ -11,6 +11,15 @@ pub fn emit(graph: &Graph, target: Option<&Target>) -> String {
     if let Some(target) = target {
         out.push_str(&transpile::helper_definitions(&graph.helpers, target));
     }
+    for (name, key) in &graph.included {
+        writeln!(
+            out,
+            "__mobun_included[{}] = {}",
+            lua_string(name),
+            lua_string(key)
+        )
+        .expect("writing to a String does not fail");
+    }
     for (key, module) in &graph.modules {
         let keys: Vec<String> = module
             .requires

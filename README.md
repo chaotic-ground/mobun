@@ -22,6 +22,19 @@ It follows `require` calls whose argument is a string literal and writes those m
 Each module runs the first time it is required, as with Lua's own `require`.
 A `require` of a module that is not in the project falls through to the host's `require`.
 
+Mobun cannot follow a `require` whose name is computed, such as `require(name)`, and warns about it.
+List the modules such calls may load under `include` in a `[mobun]` table of `lux.toml`,
+and Mobun bundles them, with what they require, for any `require` in the bundle to find:
+
+```toml
+[mobun]
+include = ["plugins.*", "fallback"]
+```
+
+A trailing `*` takes every module whose name starts with the rest,
+from the project and its dependencies; a pattern that matches nothing is an error.
+`--include` adds patterns on the command line.
+
 If the project has dependencies, Mobun first installs them through lux-lib, as `lx sync` does.
 `--locked` installs only what `lux.lock` pins and fails if it is out of date.
 `--no-sync` bundles the tree under `.lux/` as it is;

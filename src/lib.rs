@@ -18,6 +18,9 @@ pub use target::{Bitwise, TARGETS, Target};
 pub struct Options {
     /// The module to start from.
     pub entry: String,
+    /// Module patterns to bundle besides those `include` in `lux.toml` names, for `require`
+    /// calls with computed names. A trailing `*` matches every module whose name starts with the rest.
+    pub include: Vec<String>,
     /// The Lua version of the install tree to read packages from, if there are several.
     pub lua_version: Option<String>,
     /// Fail instead of warning when a package is bundled in more than one version.
@@ -43,6 +46,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             entry: "main".to_owned(),
+            include: Vec::new(),
             lua_version: None,
             strict: false,
             target: None,
@@ -67,7 +71,25 @@ pub fn bundle(project_dir: &Path, options: &Options) -> Result<Bundle, Error> {
         }
     })?;
     let target = options.target.as_ref();
-    let graph = graph::Graph::build(&project, &options.entry, target)?;
+    let include: Vec<String> = project
+        .include
+        .iter()
+        .chain(&options.include)
+        .cloned()
+        .collect();
+    let graph = graph::Graph::build(&project, &options.entry, &include, target)?;
+    let mut warnings = Vec::new();
+    if include.is_empty() {
+        warnings.extend(graph.dynamic.iter().map(|call| {
+            let path = call.path.strip_prefix(project_dir).unwrap_or(&call.path);
+            format!(
+                "{}:{}: cannot tell which module this `require` loads, so it is left to the host; \
+                 list the modules it may load under `include` in the `[mobun]` table of lux.toml",
+                path.display(),
+                call.line
+            )
+        }));
+    }
     let duplicates: Vec<String> = graph
         .duplicates
         .iter()
@@ -88,8 +110,9 @@ pub fn bundle(project_dir: &Path, options: &Options) -> Result<Bundle, Error> {
     if options.strict && !duplicates.is_empty() {
         return Err(Error::DuplicateVersions(duplicates));
     }
+    warnings.extend(duplicates);
     Ok(Bundle {
         code: emit::emit(&graph, target),
-        warnings: duplicates,
+        warnings,
     })
 }
