@@ -2141,9 +2141,11 @@ dependencies = [
  "miette 7.6.0",
  "mlua",
  "semver",
+ "serde",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

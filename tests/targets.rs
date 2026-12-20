@@ -4,7 +4,8 @@ use mobun::{Options, TARGETS, Target};
 
 const EXPECTED: &str = "3 -4 8 15 6 16 16 255 10 AB\u{e9}";
 
-fn bundle(target: Target) -> String {
+fn bundle(name: &str) -> String {
+    let target = Target::builtin(name).unwrap();
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/transpile");
     let options = Options {
         target: Some(target),
@@ -15,30 +16,29 @@ fn bundle(target: Target) -> String {
 }
 
 /// The interpreter that runs a target in CI, as packaged by Ubuntu.
-fn interpreter(target: &Target) -> &'static str {
-    match target.name {
-        "lua5.1" => "lua5.1",
-        "lua5.2" => "lua5.2",
-        "lua5.3" => "lua5.3",
-        "lua5.4" => "lua5.4",
-        _ => "luajit",
+/// Its LuaJIT predates the bit operators of the `luajit` target.
+fn interpreter(target: &str) -> Option<&'static str> {
+    match target {
+        "lua5.1" => Some("lua5.1"),
+        "lua5.2" | "factorio" => Some("lua5.2"),
+        "lua5.3" => Some("lua5.3"),
+        "lua5.4" => Some("lua5.4"),
+        "luajit" => None,
+        _ => Some("luajit"),
     }
 }
 
 #[test]
 fn snapshots_each_target() {
     for target in TARGETS {
-        insta::assert_snapshot!(target.name, bundle(target));
+        insta::assert_snapshot!(target, bundle(target));
     }
 }
 
 #[test]
 fn runs_the_lua54_target_in_lua54() {
     let lua = mlua::Lua::new();
-    let result: String = lua
-        .load(bundle("lua5.4".parse().unwrap()))
-        .call(())
-        .unwrap();
+    let result: String = lua.load(bundle("lua5.4")).call(()).unwrap();
     assert_eq!(result, EXPECTED);
 }
 
@@ -47,13 +47,16 @@ fn runs_the_lua54_target_in_lua54() {
 fn runs_on_every_target() {
     let dir = tempfile::tempdir().unwrap();
     for target in TARGETS {
-        let path = dir.path().join(format!("{}.lua", target.name));
+        let Some(interpreter) = interpreter(target) else {
+            continue;
+        };
+        let path = dir.path().join(format!("{target}.lua"));
         fs::write(&path, bundle(target)).unwrap();
         let script = format!("io.write((dofile({:?})))", path.display().to_string());
-        let output = Command::new(interpreter(&target))
+        let output = Command::new(interpreter)
             .args(["-e", &script])
             .output()
-            .unwrap_or_else(|error| panic!("cannot run {}: {error}", interpreter(&target)));
+            .unwrap_or_else(|error| panic!("cannot run {interpreter}: {error}"));
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{target}: {stderr}");
         assert_eq!(

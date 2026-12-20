@@ -29,7 +29,7 @@ enum Command {
         /// Fail if a package would be bundled in more than one version.
         #[arg(long)]
         strict: bool,
-        /// The runtime to rewrite the code for: lua5.1, lua5.2, lua5.3, lua5.4, luajit2.0 or luajit2.1.
+        /// The runtime to rewrite the code for: a built-in target or a `.toml` profile.
         #[arg(long)]
         target: Option<mobun::Target>,
         /// Bundle the packages already installed instead of installing them first.
