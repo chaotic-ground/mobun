@@ -82,6 +82,9 @@ pub enum Error {
         messages: Vec<String>,
     },
 
+    #[error("invalid target profile {}: {message}", path.display())]
+    Profile { path: PathBuf, message: String },
+
     #[error("failed to parse {}:\n{}", path.display(), messages.join("\n"))]
     Parse {
         path: PathBuf,
