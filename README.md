@@ -91,6 +91,15 @@ The code Mobun adds to a bundle creates no globals, so it runs where the host fo
 On targets without a host `require`, such as `redis`, requiring a module that is not in the bundle
 is an error inside the bundle instead of a call to the host.
 
+Mobun also adds the library functions a target lacks, when the code uses them:
+`table.pack`, `table.unpack` and `table.move`,
+and the Lua 5.2 forms of `load` (with an environment), `xpcall` (with arguments),
+`string.rep` (with a separator) and `math.log` (with a base).
+The polyfills are locals at the top of the bundle and change no global.
+A library a polyfill extends, such as `table`, becomes a local proxy:
+writes go through to the real table, but `pairs(table)` lists only the polyfilled fields.
+Method calls on strings, such as `s:rep(3, ",")`, still reach the host's `string` library.
+
 For another runtime, pass a TOML profile, such as `--target defold.toml`:
 
 ```toml

@@ -3,6 +3,7 @@
 mod emit;
 mod error;
 mod graph;
+mod polyfill;
 mod project;
 mod sync;
 mod target;
