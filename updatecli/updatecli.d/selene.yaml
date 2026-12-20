@@ -1,0 +1,45 @@
+---
+name: "build(deps): bump selene"
+pipelineid: selene
+
+scms:
+  default:
+    kind: github
+    spec:
+      owner: chaotic-ground
+      repository: mobun
+      branch: main
+      user: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+
+actions:
+  default:
+    kind: github/pullrequest
+    scmid: default
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  release:
+    name: Latest selene release
+    kind: githubrelease
+    spec:
+      owner: Kampfkarren
+      repository: selene
+      versionfilter:
+        kind: semver
+    # cargo install takes the bare version, without any "v" a release tag carries.
+    transformers:
+      - trimprefix: v
+
+targets:
+  tool-versions:
+    name: 'build(deps): bump selene to {{ source "release" }}'
+    kind: file
+    scmid: default
+    sourceid: release
+    spec:
+      file: .tool-versions
+      matchpattern: '(?m)^selene .*$'
+      replacepattern: 'selene {{ source "release" }}'

@@ -7,9 +7,15 @@ pre-commit:
       glob: "*.rs"
       run: cargo fmt --all
       stage_fixed: true
+    stylua:
+      glob: "src/runtime/*.lua"
+      run: stylua {staged_files}
+      stage_fixed: true
 
 pre-push:
   commands:
+    selene:
+      run: selene src/runtime
     cargo-clippy:
       run: cargo clippy --all-targets --locked -- -D warnings
     cargo-test:
