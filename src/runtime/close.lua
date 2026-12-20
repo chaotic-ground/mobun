@@ -1,6 +1,6 @@
 -- Runs code under pcall and closes a <close> variable afterwards, for Lua before 5.4.
 local __mobun_getmetatable = debug and debug.getmetatable or getmetatable
-local __mobun_unpack = table.unpack or unpack
+local __mobun_unpack = rawget(table, "unpack") or unpack
 local __mobun_done = {}
 
 local function __mobun_closer(value)
@@ -33,5 +33,7 @@ local function __mobun_close(value, ok, ...)
 end
 
 local function __mobun_pack(...)
-  return { n = select("#", ...), ... }
+  local packed = { ... }
+  packed.n = select("#", ...)
+  return packed
 end
