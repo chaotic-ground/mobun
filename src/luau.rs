@@ -32,7 +32,7 @@ fn shims() -> &'static [String] {
         let Ok(lua) = kalua::transpile(EVERY_SHIM, "shims") else {
             return Vec::new();
         };
-        let Ok(ast) = full_moon::parse(&lua) else {
+        let Ok(ast) = crate::parse(&lua) else {
             return Vec::new();
         };
         let mut statements: Vec<String> = ast.nodes().stmts().map(ToString::to_string).collect();
@@ -51,7 +51,7 @@ pub fn transpile(source: &str, module: &str) -> Result<(String, BTreeSet<Shim>),
         lua.drain(..shims()[index].len());
         used.insert(Shim::Library(index));
     }
-    let ast = full_moon::parse(&lua).map_err(|errors| {
+    let ast = crate::parse(&lua).map_err(|errors| {
         let messages: Vec<String> = errors.iter().map(ToString::to_string).collect();
         kalua::Error::Transpile(messages.join("\n"))
     })?;
@@ -96,7 +96,7 @@ impl VisitorMut for Iteration {
             "return __mobun_iterate({trimmed}){}",
             &text[trimmed.len()..]
         );
-        let ast = full_moon::parse(&code).expect("wrapping an expression in a call keeps it valid");
+        let ast = crate::parse(&code).expect("wrapping an expression in a call keeps it valid");
         let Some(LastStmt::Return(statement)) = ast.nodes().last_stmt() else {
             unreachable!("the wrapped expression is a return statement");
         };
