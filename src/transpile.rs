@@ -2,14 +2,17 @@ use std::{collections::BTreeSet, fmt::Write};
 
 use full_moon::{
     ast::{
-        Ast, BinOp, Expression, LastStmt, LocalAssignment, Prefix, UnOp,
+        Ast, BinOp, Block, Expression, GenericFor, LastStmt, LocalAssignment, NumericFor, Prefix,
+        Repeat, UnOp, While,
         lua52::{Goto, Label},
         lua54::Attribute,
     },
     node::Node,
     tokenizer::{StringLiteralQuoteType, Token, TokenReference, TokenType},
-    visitors::VisitorMut,
+    visitors::{Visitor, VisitorMut},
 };
+
+mod goto;
 
 use crate::target::{Bitwise, Target};
 
@@ -67,7 +70,10 @@ pub fn transpile(ast: Ast, target: &Target) -> (Ast, BTreeSet<Helper>, Vec<Strin
         helpers: BTreeSet::new(),
         errors: Vec::new(),
     };
-    let ast = transpiler.visit_ast(ast);
+    let ast = VisitorMut::visit_ast(&mut transpiler, ast);
+    if !target.goto {
+        Visitor::visit_ast(&mut transpiler, &ast);
+    }
     (ast, transpiler.helpers, transpiler.errors)
 }
 
@@ -89,6 +95,13 @@ impl Transpiler {
             BinOp::DoubleGreaterThan(_) if bitwise => Some(Helper::ShiftRight),
             _ => None,
         }
+    }
+
+    fn lower_continue(&self, body: &Block, scoped_until: bool) -> Option<Block> {
+        if self.target.goto {
+            return None;
+        }
+        goto::lower_continue(body, scoped_until)
     }
 
     fn unsupported(&mut self, node: &impl Node, what: &str) {
@@ -123,7 +136,7 @@ impl Transpiler {
         }
         let args = texts;
         let code = format!("return {}({}){after}", helper.name(), args.join(", "));
-        let ast = full_moon::parse(&code).expect("a helper call is valid Lua");
+        let ast = crate::parse(&code).expect("a helper call is valid Lua");
         let Some(LastStmt::Return(statement)) = ast.nodes().last_stmt() else {
             unreachable!("the helper call is a return statement");
         };
@@ -188,18 +201,32 @@ impl VisitorMut for Transpiler {
         assignment.with_attributes(none)
     }
 
-    fn visit_goto(&mut self, goto: Goto) -> Goto {
-        if !self.target.goto {
-            self.unsupported(&goto, "goto");
+    fn visit_while_end(&mut self, node: While) -> While {
+        match self.lower_continue(node.block(), false) {
+            Some(body) => node.with_block(body),
+            None => node,
         }
-        goto
     }
 
-    fn visit_label(&mut self, label: Label) -> Label {
-        if !self.target.goto {
-            self.unsupported(&label, "a goto label");
+    fn visit_numeric_for_end(&mut self, node: NumericFor) -> NumericFor {
+        match self.lower_continue(node.block(), false) {
+            Some(body) => node.with_block(body),
+            None => node,
         }
-        label
+    }
+
+    fn visit_generic_for_end(&mut self, node: GenericFor) -> GenericFor {
+        match self.lower_continue(node.block(), false) {
+            Some(body) => node.with_block(body),
+            None => node,
+        }
+    }
+
+    fn visit_repeat_end(&mut self, node: Repeat) -> Repeat {
+        match self.lower_continue(node.block(), true) {
+            Some(body) => node.with_block(body),
+            None => node,
+        }
     }
 
     fn visit_string_literal(&mut self, token: Token) -> Token {
@@ -223,6 +250,17 @@ impl VisitorMut for Transpiler {
             multi_line_depth: *multi_line_depth,
             quote_type: *quote_type,
         })
+    }
+}
+
+/// Reports the `goto`s and labels left after lowering, for targets without them.
+impl Visitor for Transpiler {
+    fn visit_goto(&mut self, goto: &Goto) {
+        self.unsupported(goto, "goto, except to a label that ends the loop body,");
+    }
+
+    fn visit_label(&mut self, label: &Label) {
+        self.unsupported(label, "a goto label");
     }
 }
 
@@ -322,7 +360,7 @@ mod tests {
 
     fn transpiled(source: &str, target: &str) -> String {
         let target: Target = target.parse().unwrap();
-        let (ast, _, errors) = transpile(full_moon::parse(source).unwrap(), &target);
+        let (ast, _, errors) = transpile(crate::parse(source).unwrap(), &target);
         assert_eq!(errors, Vec::<String>::new());
         ast.to_string()
     }
@@ -356,15 +394,70 @@ mod tests {
     fn reports_what_it_cannot_rewrite() {
         let target: Target = "lua5.1".parse().unwrap();
         let source = "local f <close> = x\ngoto done\n::done::\n";
-        let (_, _, errors) = transpile(full_moon::parse(source).unwrap(), &target);
+        let (_, _, errors) = transpile(crate::parse(source).unwrap(), &target);
         assert_eq!(
             errors,
             [
                 "line 1: a <close> variable is not supported on lua5.1",
-                "line 2: goto is not supported on lua5.1",
+                "line 2: goto, except to a label that ends the loop body, is not supported on lua5.1",
                 "line 3: a goto label is not supported on lua5.1",
             ]
         );
+    }
+
+    fn errors(source: &str) -> Vec<String> {
+        let target: Target = "lua5.1".parse().unwrap();
+        transpile(crate::parse(source).unwrap(), &target).2
+    }
+
+    #[test]
+    fn lowers_goto_continue() {
+        assert_eq!(
+            transpiled(
+                "for i = 1, 3 do\n  if i == 2 then goto continue end\n  f(i)\n  ::continue::\nend\n",
+                "lua5.1"
+            ),
+            "for i = 1, 3 do\n  repeat if i == 2 then break end\n  f(i)\n  until true\nend\n"
+        );
+        assert_eq!(
+            transpiled("while x do goto next; f() ::next:: end", "lua5.1"),
+            "while x do repeat do break end; f() until true end"
+        );
+        assert_eq!(
+            transpiled("repeat if x then goto c end ::c:: until y", "lua5.1"),
+            "repeat repeat if x then break end until true until y"
+        );
+        let source = "for i = 1, 3 do goto continue ::continue:: end";
+        assert_eq!(transpiled(source, "lua5.2"), source);
+    }
+
+    #[test]
+    fn keeps_break_leaving_the_outer_loop() {
+        assert_eq!(
+            transpiled(
+                "for _, v in t do\n  if v then goto continue else break end\n  ::continue::\nend",
+                "lua5.1"
+            ),
+            "for _, v in t do\n  local __mobun_break = false repeat if v then break else \
+             __mobun_break = true break end\n  until true if __mobun_break then break end\nend"
+        );
+        assert_eq!(
+            transpiled("while a do while b do break end goto c ::c:: end", "lua5.1"),
+            "while a do repeat while b do break end break until true end"
+        );
+    }
+
+    #[test]
+    fn reports_goto_it_cannot_lower() {
+        let error =
+            "line 1: goto, except to a label that ends the loop body, is not supported on lua5.1";
+        // From a nested loop, `break` would leave the wrong loop.
+        assert!(errors("while a do while b do goto c end ::c:: end").contains(&error.to_owned()));
+        // `until` sees the body's locals, which an inner loop would hide.
+        assert!(errors("repeat local x = f() goto c ::c:: until x").contains(&error.to_owned()));
+        // The label does not end the body.
+        assert!(errors("while a do goto c ::c:: f() end").contains(&error.to_owned()));
+        assert!(errors("goto c ::c::").contains(&error.to_owned()));
     }
 
     #[test]

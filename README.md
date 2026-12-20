@@ -37,8 +37,10 @@ Mobun cannot bundle packages with native libraries.
 It turns `//` and bitwise operators into helper functions
 (through `bit32`, LuaJIT's `bit`, or plain Lua on 5.1),
 drops `<const>`, and rewrites `\x`, `\z` and `\u{}` string escapes.
+On Lua 5.1 it turns a `goto` to a label that ends a loop body, as in `goto continue`,
+into a `break` out of `repeat ... until true`.
 The bitwise helpers agree with Lua 5.3 only on 32-bit values.
-Mobun reports `<close>` (#9) and `goto` on Lua 5.1 (#10) instead of rewriting them.
+Mobun reports `<close>` (#9) and other uses of `goto` on Lua 5.1 instead of rewriting them.
 
 Mobun is at an early stage.
 
