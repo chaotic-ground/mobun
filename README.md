@@ -52,6 +52,14 @@ drops `<const>`, and rewrites `\x`, `\z` and `\u{}` string escapes.
 The bitwise helpers agree with Lua 5.3 only on 32-bit values.
 Mobun reports `<close>` (#9) and `goto` on Lua 5.1 (#10) instead of rewriting them.
 
+Code written for an older Lua also runs on a newer target.
+Mobun points calls to functions the target removed, such as `unpack`, `loadstring`,
+`setfenv`, `getfenv`, `module`, `table.getn`, `math.pow` and `bit32`, at shims in the bundle,
+and leaves the global environment alone.
+The `setfenv`, `getfenv` and `module` shims need the debug library,
+and `setfenv` cannot change the global environment with level 0.
+Mobun reports `newproxy`, which no shim can bring back.
+
 For another runtime, pass a TOML profile, such as `--target defold.toml`:
 
 ```toml
@@ -61,6 +69,8 @@ base = "luajit2.1"
 name = "defold"
 # Replaces the base's list.
 libraries = ["bit", "load.env", "xpcall.args", "string.rep.sep", "math.log.base", "table.move"]
+# Lua 5.1 functions the runtime dropped, so the bundle shims them; replaces the base's list.
+removed = ["lua5.0"]
 
 # Overrides single flags of the base.
 [syntax]
@@ -75,6 +85,8 @@ unicode-escapes = true
 The libraries a profile can list are `bit`, `bit32`, `table.pack`, `table.move`, `load.env`,
 `xpcall.args`, `string.rep.sep`, `math.log.base`, `utf8`, `string.pack`, `integers`, `warn`
 and `coroutine.close`.
+`removed` takes `lua5.0` (`math.mod`, `string.gfind`), `lua5.1` (what Lua 5.2 removed)
+and `lua5.2` (what Lua 5.3 removed).
 
 Mobun is at an early stage.
 

@@ -4,9 +4,20 @@ use mobun::{Options, TARGETS, Target};
 
 const EXPECTED: &str = "3 -4 8 15 6 16 16 255 10 AB\u{e9}";
 
+/// What the `shims` fixture, written for Lua 5.1, returns on every target.
+/// It needs the debug library, which mlua leaves out, so it runs only on real interpreters.
+const SHIMS_EXPECTED: &str = "hello lua legacy true 42 true 3 42 4 9 1024 12 0.75 4 1 0 1 3 0 1 3 \
+                              8 6 16 134217728 15 1280 2";
+
 fn bundle(name: &str) -> String {
+    bundle_fixture("transpile", name)
+}
+
+fn bundle_fixture(fixture: &str, name: &str) -> String {
     let target = Target::builtin(name).unwrap();
-    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/transpile");
+    let project = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(fixture);
     let options = Options {
         target: Some(target),
         sync: false,
@@ -45,13 +56,23 @@ fn runs_the_lua54_target_in_lua54() {
 #[test]
 #[ignore = "needs lua5.1, lua5.2, lua5.3, lua5.4 and luajit on PATH"]
 fn runs_on_every_target() {
+    run_on_every_target("transpile", EXPECTED);
+}
+
+#[test]
+#[ignore = "needs lua5.1, lua5.2, lua5.3, lua5.4 and luajit on PATH"]
+fn runs_lua51_code_on_every_target() {
+    run_on_every_target("shims", SHIMS_EXPECTED);
+}
+
+fn run_on_every_target(fixture: &str, expected: &str) {
     let dir = tempfile::tempdir().unwrap();
     for target in TARGETS {
         let Some(interpreter) = interpreter(target) else {
             continue;
         };
-        let path = dir.path().join(format!("{target}.lua"));
-        fs::write(&path, bundle(target)).unwrap();
+        let path = dir.path().join(format!("{fixture}-{target}.lua"));
+        fs::write(&path, bundle_fixture(fixture, target)).unwrap();
         let script = format!("io.write((dofile({:?})))", path.display().to_string());
         let output = Command::new(interpreter)
             .args(["-e", &script])
@@ -61,7 +82,7 @@ fn runs_on_every_target() {
         assert!(output.status.success(), "{target}: {stderr}");
         assert_eq!(
             String::from_utf8_lossy(&output.stdout),
-            EXPECTED,
+            expected,
             "{target}"
         );
     }

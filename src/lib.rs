@@ -4,6 +4,7 @@ mod emit;
 mod error;
 mod graph;
 mod project;
+mod shim;
 mod sync;
 mod target;
 mod transpile;
