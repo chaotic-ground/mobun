@@ -22,6 +22,19 @@ It follows `require` calls whose argument is a string literal and writes those m
 Each module runs the first time it is required, as with Lua's own `require`.
 A `require` of a module that is not in the project falls through to the host's `require`.
 
+Mobun cannot follow a `require` whose name is computed, such as `require(name)`, and warns about it.
+List the modules such calls may load under `include` in a `[mobun]` table of `lux.toml`,
+and Mobun bundles them, with what they require, for any `require` in the bundle to find:
+
+```toml
+[mobun]
+include = ["plugins.*", "fallback"]
+```
+
+A trailing `*` takes every module whose name starts with the rest,
+from the project and its dependencies; a pattern that matches nothing is an error.
+`--include` adds patterns on the command line.
+
 If the project has dependencies, Mobun first installs them through lux-lib, as `lx sync` does.
 `--locked` installs only what `lux.lock` pins and fails if it is out of date.
 `--no-sync` bundles the tree under `.lux/` as it is;
@@ -48,7 +61,7 @@ The built-in targets are:
 | `luajit2.1` | LuaJIT 2.1 builds before 2.1.1784535649, such as OpenResty's |
 | `luajit` | The latest LuaJIT 2.1, with bit operators backported from LuaJIT 3.0 |
 | `neovim` | Code that runs on both LuaJIT and Lua 5.1 builds of Neovim |
-| `redis` | Redis scripts (Lua 5.1 with `bit`) |
+| `redis` | Redis scripts (Lua 5.1 with `bit`, no `require`) |
 | `factorio` | Factorio mods (Lua 5.2 with `string.pack`) |
 
 Mobun turns `//` and bitwise operators into helper functions
@@ -59,6 +72,10 @@ into a `break` out of `repeat ... until true`.
 The bitwise helpers agree with Lua 5.3 only on 32-bit values.
 Mobun reports `<close>` (#9) and other uses of `goto` there instead of rewriting them.
 
+The code Mobun adds to a bundle creates no globals, so it runs where the host forbids them.
+On targets without a host `require`, such as `redis`, requiring a module that is not in the bundle
+is an error inside the bundle instead of a call to the host.
+
 For another runtime, pass a TOML profile, such as `--target defold.toml`:
 
 ```toml
@@ -66,6 +83,8 @@ For another runtime, pass a TOML profile, such as `--target defold.toml`:
 base = "luajit2.1"
 # Defaults to the file name.
 name = "defold"
+# Whether a module missing from the bundle goes to the host's `require` (default true).
+host-require = true
 # Replaces the base's list.
 libraries = ["bit", "load.env", "xpcall.args", "string.rep.sep", "math.log.base", "table.move"]
 

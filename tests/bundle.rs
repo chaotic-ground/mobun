@@ -190,3 +190,143 @@ fn skips_sync_without_dependencies() {
     };
     assert!(mobun::bundle(&fixture("simple"), &options).is_ok());
 }
+
+#[test]
+fn bundles_included_modules_for_computed_requires() {
+    let bundle = bundle("dynamic").unwrap();
+    assert_eq!(bundle.warnings, Vec::<String>::new());
+    let bundle = bundle.code;
+    insta::assert_snapshot!(bundle);
+    assert!(!bundle.contains("__mobun_modules[\"extra\"]"));
+
+    let lua = Lua::new();
+    let host_require = lua
+        .create_function(|_, name: String| Ok(format!("host {name}")))
+        .unwrap();
+    lua.globals().set("require", host_require).unwrap();
+    let (plugins, extra): (String, String) = lua.load(&bundle).call(()).unwrap();
+    assert_eq!(plugins, "a,b!");
+    assert_eq!(
+        extra, "host extra",
+        "modules not included stay with the host"
+    );
+}
+
+#[test]
+fn adds_included_modules_from_options() {
+    let options = mobun::Options {
+        include: vec!["extra".to_owned()],
+        ..offline()
+    };
+    let bundle = mobun::bundle(&fixture("dynamic"), &options).unwrap().code;
+    let (plugins, extra): (String, String) = Lua::new().load(&bundle).call(()).unwrap();
+    assert_eq!((plugins.as_str(), extra.as_str()), ("a,b!", "extra"));
+}
+
+#[test]
+fn includes_package_modules() {
+    let options = mobun::Options {
+        include: vec!["strutil".to_owned()],
+        ..offline()
+    };
+    let bundle = mobun::bundle(&fixture("dependencies"), &options).unwrap();
+    assert!(
+        bundle
+            .code
+            .contains("__mobun_included[\"strutil\"] = \"strutil@1.0.0-1/strutil\""),
+        "{}",
+        bundle.code
+    );
+    assert!(
+        bundle
+            .warnings
+            .iter()
+            .all(|warning| !warning.contains("`include`")),
+        "{:?}",
+        bundle.warnings
+    );
+}
+
+#[test]
+fn rejects_includes_that_match_nothing() {
+    for pattern in ["nope", "nope.*"] {
+        let options = mobun::Options {
+            include: vec![pattern.to_owned()],
+            ..offline()
+        };
+        let error = mobun::bundle(&fixture("simple"), &options).unwrap_err();
+        assert!(
+            matches!(&error, mobun::Error::IncludeNotFound(name) if name == pattern),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn warns_about_computed_requires_without_includes() {
+    let dir = copy_fixture("dynamic");
+    let toml = dir.path().join("lux.toml");
+    let settings = fs::read_to_string(&toml).unwrap();
+    fs::write(
+        &toml,
+        settings.replace("[mobun]\ninclude = [\"plugins.*\"]\n", ""),
+    )
+    .unwrap();
+    let warnings = mobun::bundle(dir.path(), &offline()).unwrap().warnings;
+    let main = Path::new("src").join("main.lua");
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(
+        warnings[0].starts_with(&format!("{}:3: ", main.display())),
+        "{warnings:?}"
+    );
+    assert!(
+        warnings[1].starts_with(&format!("{}:6: ", main.display())),
+        "{warnings:?}"
+    );
+}
+
+#[test]
+fn rejects_invalid_include_settings() {
+    let dir = copy_fixture("dynamic");
+    let toml = dir.path().join("lux.toml");
+    let settings = fs::read_to_string(&toml).unwrap();
+    fs::write(&toml, settings.replace("[\"plugins.*\"]", "\"plugins.*\"")).unwrap();
+    let error = mobun::bundle(dir.path(), &offline()).unwrap_err();
+    assert!(matches!(error, mobun::Error::Settings { .. }), "{error}");
+}
+
+#[test]
+fn keeps_requires_inside_the_bundle_when_the_target_says_so() {
+    let mut target = mobun::Target::builtin("lua5.4").unwrap();
+    target.host_require = false;
+    let options = mobun::Options {
+        target: Some(target),
+        ..offline()
+    };
+    let bundle = mobun::bundle(&fixture("sandbox"), &options).unwrap().code;
+
+    // A host like Redis: no `require`, and touching an unset global is an error.
+    let lua = Lua::new();
+    lua.load(
+        r#"
+        require = nil
+        setmetatable(_G, {
+          __newindex = function(_, name) error("created global " .. name) end,
+          __index = function(_, name) error("read unset global " .. name) end,
+        })
+        "#,
+    )
+    .exec()
+    .unwrap();
+    let values: MultiValue = lua.load(&bundle).call(()).unwrap();
+    let values: Vec<String> = values
+        .into_iter()
+        .map(|value| value.to_string().unwrap())
+        .collect();
+    assert_eq!(values[..2], ["hi", "false"]);
+    assert!(
+        values[2].ends_with("module 'missing' not found in the bundle"),
+        "{}",
+        values[2]
+    );
+}
