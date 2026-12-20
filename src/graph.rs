@@ -10,7 +10,7 @@ use full_moon::{
     visitors::Visitor,
 };
 
-use crate::{Error, project::Project};
+use crate::{Error, project::Project, target::Target, transpile};
 
 /// Who provides a module.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -47,7 +47,7 @@ pub struct Graph {
 }
 
 impl Graph {
-    pub fn build(project: &Project, entry: &str) -> Result<Self, Error> {
+    pub fn build(project: &Project, entry: &str, target: Option<&Target>) -> Result<Self, Error> {
         let Some(entry_path) = project.modules.get(entry) else {
             return Err(Error::EntryNotFound(entry.to_owned()));
         };
@@ -59,7 +59,7 @@ impl Graph {
             if modules.contains_key(&key) {
                 continue;
             }
-            let (source, names) = parse_module(&path)?;
+            let (source, names) = parse_module(&path, target)?;
             let mut requires = BTreeMap::new();
             for required in names {
                 let Some((target, path)) = resolve(project, &owner, &required) else {
@@ -138,15 +138,26 @@ fn read(path: &Path) -> Result<String, Error> {
     })
 }
 
-fn parse_module(path: &Path) -> Result<(String, Vec<String>), Error> {
-    let source = read(path)?;
+/// Reads a module, rewritten for `target` if given, and the names it requires.
+fn parse_module(path: &Path, target: Option<&Target>) -> Result<(String, Vec<String>), Error> {
+    let source = strip_shebang(read(path)?);
     let ast = full_moon::parse(&source).map_err(|errors| Error::Parse {
         path: path.to_path_buf(),
         messages: errors.iter().map(ToString::to_string).collect(),
     })?;
     let mut collector = RequireCollector::default();
     collector.visit_ast(&ast);
-    Ok((strip_shebang(source), collector.requires))
+    let Some(target) = target else {
+        return Ok((source, collector.requires));
+    };
+    let (ast, errors) = transpile::transpile(ast, target);
+    if !errors.is_empty() {
+        return Err(Error::Transpile {
+            path: path.to_path_buf(),
+            messages: errors,
+        });
+    }
+    Ok((ast.to_string(), collector.requires))
 }
 
 /// A shebang is only valid on a file's first line, not inside a function.

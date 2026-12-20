@@ -5,10 +5,13 @@ mod error;
 mod graph;
 mod project;
 mod sync;
+mod target;
+mod transpile;
 
 use std::path::Path;
 
 pub use error::Error;
+pub use target::{TARGETS, Target};
 
 /// What to bundle and how.
 #[derive(Debug, Clone)]
@@ -19,6 +22,8 @@ pub struct Options {
     pub lua_version: Option<String>,
     /// Fail instead of warning when a package is bundled in more than one version.
     pub strict: bool,
+    /// The runtime to rewrite the code for; `None` keeps the code as written.
+    pub target: Option<Target>,
     /// Install the project's dependencies before bundling, as `lx sync` does.
     pub sync: bool,
     /// When installing, require the lockfile to pin every dependency already.
@@ -40,6 +45,7 @@ impl Default for Options {
             entry: "main".to_owned(),
             lua_version: None,
             strict: false,
+            target: None,
             sync: true,
             locked: false,
         }
@@ -50,7 +56,7 @@ impl Default for Options {
 ///
 /// # Errors
 /// Fails if the project or its dependencies cannot be loaded, synced or bundled,
-/// if a module cannot be found, read or parsed, or on duplicates with `strict`.
+/// if a module cannot be found, read, parsed or rewritten, or on duplicates with `strict`.
 pub fn bundle(project_dir: &Path, options: &Options) -> Result<Bundle, Error> {
     let lua_version = options.lua_version.as_deref();
     let project = project::Project::load(project_dir, |root| {
@@ -60,7 +66,8 @@ pub fn bundle(project_dir: &Path, options: &Options) -> Result<Bundle, Error> {
             project::installed_tree(&root.join(".lux"), lua_version)
         }
     })?;
-    let graph = graph::Graph::build(&project, &options.entry)?;
+    let target = options.target.as_ref();
+    let graph = graph::Graph::build(&project, &options.entry, target)?;
     let duplicates: Vec<String> = graph
         .duplicates
         .iter()
