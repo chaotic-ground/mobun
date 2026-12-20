@@ -14,6 +14,11 @@ const FIXTURES: &[(&str, &str)] = &[
         "3 nil 15 1,1,2,3 7 nil true 5 ab-ab-ab [] 3 2 3.000 4 10 72,233,8364,128512 7 nil",
     ),
     (
+        "string_pack",
+        "feff0100007f0261626364003ff8000000000000 -2 65536 127 ab cd 1.5 21 3dcccccd 0.100000001 \
+         -1 20 false integer overflow",
+    ),
+    (
         "polyfill54",
         "integer float nil true nil true false true true true false",
     ),
@@ -81,8 +86,12 @@ fn runs_the_lua54_target_in_lua54() {
 #[ignore = "needs lua5.1, lua5.2, lua5.3, lua5.4, luajit and luau on PATH"]
 fn runs_on_every_target() {
     let dir = tempfile::tempdir().unwrap();
-    for (fixture, expected) in FIXTURES {
+    for &(fixture, expected) in FIXTURES {
         for target in TARGETS {
+            // Lua 5.2 stands in for Factorio, which adds `string.pack` to it.
+            if (fixture, target) == ("string_pack", "factorio") {
+                continue;
+            }
             run_on(dir.path(), fixture, target, expected);
         }
     }

@@ -108,6 +108,7 @@ is an error inside the bundle instead of a call to the host.
 
 Mobun also adds the library functions a target lacks, when the code uses them:
 `table.pack`, `table.unpack` and `table.move`,
+`string.pack`, `string.unpack` and `string.packsize`,
 and the Lua 5.2 forms of `load` (with an environment), `xpcall` (with arguments),
 `string.rep` (with a separator) and `math.log` (with a base),
 the Lua 5.3 integer functions, `warn` and `coroutine.close`,
@@ -123,6 +124,8 @@ Some polyfills can only approximate:
 - `warn` starts off, as in the standalone `lua`, and writes to `io.stderr` only where the host has `io`.
 - `coroutine.close` returns `true` for a suspended or dead coroutine but cannot stop it,
   and cannot report the error a dead coroutine died with.
+- `string.pack` follows Lua 5.4 on 64-bit Linux, little-endian with 8-byte `j` and `T`,
+  but integers past 2^53 lose precision as the host's numbers do.
 
 For another runtime, pass a TOML profile, such as `--target defold.toml`:
 
@@ -163,4 +166,4 @@ so a distributed Mobun binary also carries them under that license.
 
 Some polyfills are ported from the Lua source and keep its MIT notice,
 in [`src/runtime/polyfill/LICENSE-Lua`](src/runtime/polyfill/LICENSE-Lua).
-Bundles that include them carry a one-line copyright notice that links to the license.
+Bundles that include them carry a short copyright notice that links to the license.
