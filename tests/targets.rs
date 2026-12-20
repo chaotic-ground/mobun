@@ -5,10 +5,20 @@ use mobun::{Options, TARGETS, Target};
 const EXPECTED: &str =
     "3 -4 8 15 6 16 16 255 1 3 b,a,first,body1,loop1,loop2,body3,loop3 10 AB\u{e9}";
 
-/// What the `shims` fixture, written for Lua 5.1, returns on every target.
-/// It needs the debug library, which mlua leaves out, so it runs only on real interpreters.
-const SHIMS_EXPECTED: &str = "hello lua legacy true 42 true 3 42 4 9 1024 12 0.75 4 1 0 1 3 0 1 3 \
-                              8 6 16 134217728 15 1280 2";
+/// Fixtures that print the same on every target, and what they print.
+/// `shims` needs the debug library, which mlua leaves out, so it runs only on real interpreters.
+const FIXTURES: [(&str, &str); 3] = [
+    ("transpile", EXPECTED),
+    (
+        "polyfill",
+        "3 nil 15 1,1,2,3 7 nil true 5 ab-ab-ab [] 3 2 3.000",
+    ),
+    (
+        "shims",
+        "hello lua legacy true 42 true 3 42 4 9 1024 12 0.75 4 1 0 1 3 0 1 3 \
+         8 6 16 134217728 15 1280 2",
+    ),
+];
 
 fn bundle(name: &str) -> String {
     bundle_fixture("transpile", name)
@@ -56,6 +66,11 @@ fn snapshots_each_target() {
 }
 
 #[test]
+fn snapshots_polyfills_for_lua51() {
+    insta::assert_snapshot!("polyfill-lua5.1", bundle_fixture("polyfill", "lua5.1"));
+}
+
+#[test]
 fn runs_the_lua54_target_in_lua54() {
     let lua = mlua::Lua::new();
     let result: String = lua.load(bundle("lua5.4")).call(()).unwrap();
@@ -65,42 +80,38 @@ fn runs_the_lua54_target_in_lua54() {
 #[test]
 #[ignore = "needs lua5.1, lua5.2, lua5.3, lua5.4 and luajit on PATH"]
 fn runs_on_every_target() {
-    run_on_every_target("transpile", EXPECTED);
-}
-
-#[test]
-#[ignore = "needs lua5.1, lua5.2, lua5.3, lua5.4 and luajit on PATH"]
-fn runs_lua51_code_on_every_target() {
-    run_on_every_target("shims", SHIMS_EXPECTED);
-}
-
-fn run_on_every_target(fixture: &str, expected: &str) {
     let dir = tempfile::tempdir().unwrap();
-    for target in TARGETS {
-        let Some(interpreter) = interpreter(target) else {
-            continue;
-        };
-        // Lua 5.1 code that creates globals cannot run in the Redis sandbox.
-        if fixture == "shims" && target == "redis" {
-            continue;
+    for (fixture, expected) in FIXTURES {
+        for target in TARGETS {
+            run_on(dir.path(), fixture, target, expected);
         }
-        let path = dir.path().join(format!("{fixture}-{target}.lua"));
-        fs::write(&path, bundle_fixture(fixture, target)).unwrap();
-        let script = format!(
-            "local write, run = io.write, dofile\n{}write((run({:?})))",
-            if target == "redis" { REDIS_SANDBOX } else { "" },
-            path.display().to_string()
-        );
-        let output = Command::new(interpreter)
-            .args(["-e", &script])
-            .output()
-            .unwrap_or_else(|error| panic!("cannot run {interpreter}: {error}"));
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(output.status.success(), "{target}: {stderr}");
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            expected,
-            "{target}"
-        );
     }
+}
+
+fn run_on(dir: &Path, fixture: &str, target: &str, expected: &str) {
+    let Some(interpreter) = interpreter(target) else {
+        return;
+    };
+    // Lua 5.1 code that creates globals cannot run in the Redis sandbox.
+    if fixture == "shims" && target == "redis" {
+        return;
+    }
+    let path = dir.join(format!("{fixture}-{target}.lua"));
+    fs::write(&path, bundle_fixture(fixture, target)).unwrap();
+    let script = format!(
+        "local write, run = io.write, dofile\n{}write((run({:?})))",
+        if target == "redis" { REDIS_SANDBOX } else { "" },
+        path.display().to_string()
+    );
+    let output = Command::new(interpreter)
+        .args(["-e", &script])
+        .output()
+        .unwrap_or_else(|error| panic!("cannot run {interpreter}: {error}"));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{fixture} on {target}: {stderr}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        expected,
+        "{fixture} on {target}"
+    );
 }
