@@ -2,10 +2,10 @@
 source: tests/bundle.rs
 expression: bundle.code
 ---
+local __mobun_host_require = require
 local __mobun_modules = {}
 local __mobun_loaded = {}
 local __mobun_loading = {}
-local __mobun_host_require = require
 local function __mobun_load(key, name)
   local loaded = __mobun_loaded[key]
   if loaded ~= nil then

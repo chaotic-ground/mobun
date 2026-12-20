@@ -2,10 +2,13 @@
 source: tests/targets.rs
 expression: bundle(target)
 ---
+-- The host has no `require`, or the target keeps every module inside the bundle.
+local function __mobun_host_require(name)
+  error("module '" .. name .. "' not found in the bundle", 3)
+end
 local __mobun_modules = {}
 local __mobun_loaded = {}
 local __mobun_loading = {}
-local __mobun_host_require = require
 local function __mobun_load(key, name)
   local loaded = __mobun_loaded[key]
   if loaded ~= nil then

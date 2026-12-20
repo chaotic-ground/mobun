@@ -148,3 +148,39 @@ fn skips_sync_without_dependencies() {
     };
     assert!(mobun::bundle(&fixture("simple"), &options).is_ok());
 }
+
+#[test]
+fn keeps_requires_inside_the_bundle_when_the_target_says_so() {
+    let mut target = mobun::Target::builtin("lua5.4").unwrap();
+    target.host_require = false;
+    let options = mobun::Options {
+        target: Some(target),
+        ..offline()
+    };
+    let bundle = mobun::bundle(&fixture("sandbox"), &options).unwrap().code;
+
+    // A host like Redis: no `require`, and touching an unset global is an error.
+    let lua = Lua::new();
+    lua.load(
+        r#"
+        require = nil
+        setmetatable(_G, {
+          __newindex = function(_, name) error("created global " .. name) end,
+          __index = function(_, name) error("read unset global " .. name) end,
+        })
+        "#,
+    )
+    .exec()
+    .unwrap();
+    let values: MultiValue = lua.load(&bundle).call(()).unwrap();
+    let values: Vec<String> = values
+        .into_iter()
+        .map(|value| value.to_string().unwrap())
+        .collect();
+    assert_eq!(values[..2], ["hi", "false"]);
+    assert!(
+        values[2].ends_with("module 'missing' not found in the bundle"),
+        "{}",
+        values[2]
+    );
+}
