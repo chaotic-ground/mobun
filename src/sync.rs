@@ -16,7 +16,7 @@ pub fn sync(project_dir: &Path, lua_version: Option<&str>, locked: bool) -> Resu
     let workspace = Workspace::from_exact(project_dir)?
         .ok_or_else(|| Error::NotAProject(project_dir.to_path_buf()))?;
     let lua_version = lua_version
-        .map(|version| version.parse::<lua::Version>())
+        .map(str::parse::<lua::Version>)
         .transpose()
         .map_err(Error::LuaVersion)?;
     let config = config::Builder::new()?.lua_version(lua_version).build()?;
