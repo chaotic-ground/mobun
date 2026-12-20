@@ -9,6 +9,29 @@ local values = {
   256 >> 4,
   ~0 & 255,
 }
+local closed = {}
+local function open(name)
+  return setmetatable({}, {
+    __close = function()
+      closed[#closed + 1] = name
+    end,
+  })
+end
+local function first()
+  local a <close> = open("a")
+  local b <close> = open("b")
+  return "first"
+end
+local returned = first()
+closed[#closed + 1] = returned
+for i = 1, 3 do
+  local _ <close> = open("loop" .. i)
+  if i == 2 then
+    goto skip
+  end
+  closed[#closed + 1] = "body" .. i
+  ::skip::
+end
 local out = {}
 for i = 1, #values do
   out[i] = string.format("%d", values[i])
@@ -23,5 +46,5 @@ for i = 1, 6 do
   out[#out + 1] = i
   ::continue::
 end
-return table.concat(out, " ") .. " " .. unit .. " \x41\z
+return table.concat(out, " ") .. " " .. table.concat(closed, ",") .. " " .. unit .. " \x41\z
   B\u{e9}"
