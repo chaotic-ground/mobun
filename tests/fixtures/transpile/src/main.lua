@@ -9,9 +9,24 @@ local values = {
   256 >> 4,
   ~0 & 255,
 }
+local closed = {}
+local function open(name)
+  return setmetatable({}, {
+    __close = function()
+      closed[#closed + 1] = name
+    end,
+  })
+end
+local function first()
+  local a <close> = open("a")
+  local b <close> = open("b")
+  return "first"
+end
+local returned = first()
+closed[#closed + 1] = returned
 local out = {}
 for i = 1, #values do
   out[i] = string.format("%d", values[i])
 end
-return table.concat(out, " ") .. " " .. unit .. " \x41\z
+return table.concat(out, " ") .. " " .. table.concat(closed, ",") .. " " .. unit .. " \x41\z
   B\u{e9}"

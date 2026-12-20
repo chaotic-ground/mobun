@@ -2,7 +2,7 @@ use std::{fs, path::Path, process::Command};
 
 use mobun::{Options, TARGETS, Target};
 
-const EXPECTED: &str = "3 -4 8 15 6 16 16 255 10 AB\u{e9}";
+const EXPECTED: &str = "3 -4 8 15 6 16 16 255 b,a,first 10 AB\u{e9}";
 
 fn bundle(name: &str) -> String {
     let target = Target::builtin(name).unwrap();

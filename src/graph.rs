@@ -154,7 +154,7 @@ fn parse_module(
     helpers: &mut BTreeSet<Helper>,
 ) -> Result<(String, Vec<String>), Error> {
     let source = strip_shebang(read(path)?);
-    let ast = full_moon::parse(&source).map_err(|errors| Error::Parse {
+    let ast = transpile::parse(&source).map_err(|errors| Error::Parse {
         path: path.to_path_buf(),
         messages: errors.iter().map(ToString::to_string).collect(),
     })?;
