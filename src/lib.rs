@@ -13,6 +13,12 @@ use std::path::Path;
 pub use error::Error;
 pub use target::{Bitwise, Library, Syntax, TARGETS, Target};
 
+/// Parses Lua 5.4 and older; `full_moon::parse` would also read Luau, which a dependency enables,
+/// and its `::` type assertion swallows a label that follows an expression.
+fn parse(code: &str) -> Result<full_moon::ast::Ast, Vec<full_moon::Error>> {
+    full_moon::parse_fallible(code, full_moon::LuaVersion::lua54()).into_result()
+}
+
 /// What to bundle and how.
 #[derive(Debug, Clone)]
 pub struct Options {
