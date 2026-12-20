@@ -69,3 +69,10 @@ jobs:
           grep -o '^__mobun_modules\["[^"]*"\]' "$RUNNER_TEMP/lua5.4.lua"
           echo "say appears $count times"
           test "$count" -eq 1
+      - name: Keep the bundles
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: smoke-bundles
+          path: ${{ runner.temp }}/*.lua
+          retention-days: 7
